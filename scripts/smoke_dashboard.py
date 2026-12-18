@@ -867,6 +867,24 @@ def _movers():
 
 check("compare: where it moved most", _movers)
 
+
+def _cmp_suggest():
+    resp = call("compare-body.children", {**S, "window.data": FULL, "bpreset.value": "prev"}, ("bpreset.value",), "compare suggestions")
+    txt = texts(resp)
+    expect("Try a comparison" in txt, "the 'nothing to compare' state should offer one-click comparisons")
+    got = []
+    for k, (start, b) in enumerate([("2023-03-23", "all"), ("2023-06-01", "winter"), ("2024-03-", "yoy"), ("2023-05-28", "prev")]):
+        v = {**S, '{"index":["ALL"],"type":"cmp-go"}.n_clicks': [{"id": {"index": k, "type": "cmp-go"}, "property": "n_clicks", "value": 1}]}
+        r = call("window.data", v, ('{"index":%d,"type":"cmp-go"}.n_clicks' % k,), f"compare suggestion {k}", hint="cmp-go")
+        expect(r.get("window.data", {}).get("start", "").startswith(start) and r.get("bpreset.value") == b, f"suggestion {k}: {r}")
+        body = texts(call("compare-body.children", {**S, "window.data": r["window.data"], "bpreset.value": b}, ("bpreset.value",), f"suggested comparison {k}"))
+        expect("A vs B" in body, f"suggestion {k} gives no comparison: {body[:120]}")
+        got.append(b)
+    return "whole history vs previous → 4 one-click comparisons, each yields a full A vs B table (" + ", ".join(got) + ")"
+
+
+check("compare: one-click suggestions", _cmp_suggest)
+
 # ---------------------------------------------------------------- report
 bad = [r for r in RESULTS if not r[0]]
 print(f"\n{len(RESULTS) - len(bad)}/{len(RESULTS)} checks passed · {len(TIMES)} callbacks · slowest:")

@@ -196,7 +196,7 @@ def forecast_context(store: Store, cell: int, res: int) -> list:
     out = [html.Div(f"Forecast in context · last 12 usable weeks and {hz}", className="mini-t"),
            dcc.Graph(figure=F.forecast_context_figure(ws, p, lo, hi), config=CFG),
            html.Div(f"LightGBM forecast {p:,.0f} drops, 80 % interval {lo:,.0f}-{hi:,.0f} (conformal"
-                    + (f"; coverage {cov * 100:.0f} % on unseen weeks)." if cov else ")."), className="lg-small")]
+                    + (f"; {cov * 100:.0f} % of cell-weeks inside it on the March 2024 test weeks, a marginal rate)." if cov else ")."), className="lg-small")]
     if rd.get("naive") is not None:
         out.append(html.Div(f"Its recent level (28-day rate x 7) is {rd['naive']:,.0f} drops"
                             + (": the model expects a rise (on the list 'Expected to rise next week' in the AI tab)." if rd.get("worsen") else "."),
@@ -337,13 +337,13 @@ def headlines(store: Store) -> html.Div:
     if fc is not None and "worsen" in fc.columns and chk.get("flagged"):
         n_rise = int(fc.filter((pl.col("res") == 7) & pl.col("worsen")).height)
         items.append(("hl-rise", "Show", f"{n_rise}", " ai", "hotspots expected to rise next week",
-                      f"r7 cells, {hs.get('horizon', 'next week')}: forecast >= 1.25x their recent level · on unseen weeks "
-                      f"{chk['rose'] * 100:.0f} % of flagged cells rose, "
-                      f"vs {chk['base_rose'] * 100:.0f} % of unflagged cells at a similar level", None))
+                      f"r7 cells, {hs.get('horizon', 'next week')}: forecast >= 1.25x their recent level · on the March 2024 test weeks "
+                      f"{chk['rose'] * 100:.0f} % of flagged cell-weeks rose, "
+                      f"vs {chk['base_rose'] * 100:.0f} % of unflagged ones at a similar level", None))
     res = hs.get("results", {})
     lg, nv = res.get("LightGBM Poisson (+conformal 80 %)"), res.get("Naive: 28-day rate x 7")
     if lg and nv:
-        items.append(("hl-bt", "Show", f"{lg['PI80_coverage'] * 100:.0f} %", " ai", "of unseen cell-weeks inside their 80 % interval",
+        items.append(("hl-bt", "Show", f"{lg['PI80_coverage'] * 100:.0f} %", " ai", "of test cell-weeks inside their 80 % interval",
                       f"March 2024 backtest · error {(1 - lg['MAE'] / nv['MAE']) * 100:.0f} % below the best naive baseline", None))
     out = html.Div(className="headlines", children=[html.Div("Headlines · whole history", className="mini-t")] + [
         html.Div(className="hl", children=[
@@ -411,6 +411,16 @@ def top_cells(store: Store, w: Window, k: int = 12) -> html.Div:
 
 
 # ============================================================================ compare
+# one-click comparisons (index -> window A + period B, resolved in app.main.cmp_go)
+CMP_SUGGEST = ["Ramadan 2023 vs the rest of the year", "Summer 2023 vs winter 2023-24",
+               "March 2024 vs the same weekdays of March 2023", "The Oran week (#1 discovery) vs the week before"]
+
+
+def compare_suggestions() -> html.Div:
+    return html.Div(className="cmp-sugg", children=[html.Div("Try a comparison (one click sets A and B):", className="mini-t")] + [
+        html.Button(lab + " →", id={"type": "cmp-go", "index": k}, className="btn small cmp-go") for k, lab in enumerate(CMP_SUGGEST)])
+
+
 def compare(store: Store, a: Window, parts: list[Window], la: str, lb: str, moved: list[dict] | None = None) -> html.Div:
     """A = the current window; B = the chosen period minus any overlap with A (never a period against itself)."""
     head = [html.Div([html.B("A: "), la], className="muted"), html.Div([html.B("B: "), lb], className="muted")]
@@ -422,7 +432,7 @@ def compare(store: Store, a: Window, parts: list[Window], la: str, lb: str, move
     elif sum(store.usable_days(p).len() for p in parts) == 0:
         stop = "Period B has no usable logging day (missing files or logging outage). Pick another period B."
     if stop:
-        return html.Div(head + [html.P(stop, className="lg-small lg-warn")])
+        return html.Div(head + [html.P(stop, className="lg-small lg-warn"), compare_suggestions()])
     ka, kb = store.kpis(a), store.kpis_multi(parts)
 
     def row(label, fa, fb, f=lambda v: f"{v:,.1f}"):
@@ -543,7 +553,8 @@ def discover_panel(store: Store, flt: str) -> html.Div:
         ]))
     return html.Div([
         html.P("Where did the network change, hiding under stable national totals? Every pair of consecutive weeks, every hexagon "
-               "(r4-r6), tested on its share of national drops, so fleet-activity swings are not mistaken for network change.",
+               "(r4-r6), tested on its share of national drops, so fleet-activity swings are not mistaken for network change. "
+               "Drops are correlated, so q-values are nominal: the list ranks leads to investigate, not verified changes.",
                className="muted"),
         html.P(national_trend(store), className="lg-small lg-hint"),
         html.Div(f"{ch.height:,} significant changes · showing the strongest {min(10, pick.height)} of {pick.height:,}", className="mini-t"),
@@ -770,9 +781,9 @@ def _rise_section(store: Store, hs: dict) -> list:
         per = (f" It held in each of the {len(wk)} weeks: flagged {min(w['rose'] for w in wk) * 100:.0f}-{max(w['rose'] for w in wk) * 100:.0f} % "
                f"vs unflagged {min(w['base_rose'] for w in wk) * 100:.0f}-{max(w['base_rose'] for w in wk) * 100:.0f} %."
                if wk and all(w["rose"] is not None and w["base_rose"] is not None for w in wk) else "")
-        trust = (f"Backtest of this list on the {chk.get('weeks', 4)} unseen March 2024 weeks ({chk['flagged']} cells flagged): "
+        trust = (f"Backtest of this list on the {chk.get('weeks', 4)} March 2024 test weeks ({chk['flagged']} cell-weeks flagged): "
                  f"{chk['rose'] * 100:.0f} % of them rose above their 28-day level ({chk['rose_25'] * 100:.0f} % by 25 % or more), against "
-                 f"{chk['base_rose'] * 100:.0f} % ({chk['base_rose_25'] * 100:.0f} %) of unflagged cells with a similar recent level.{per} "
+                 f"{chk['base_rose'] * 100:.0f} % ({chk['base_rose_25'] * 100:.0f} %) of unflagged cell-weeks with a similar recent level (size-matched only).{per} "
                  f"Four weeks of one season (incl. Ramadan): a warning list, not a certainty; about "
                  f"{100 - chk['rose'] * 100:.0f} % of flagged cells did not rise.")
     chart = dcc.Graph(id={"type": "rise-chart", "index": 0}, figure=F.rise_figure(rows), config=CFG, className="rise-chart")
@@ -794,13 +805,15 @@ def _build_ai(store: Store) -> html.Div:
         return html.Div(html.P("Models not built yet: run `python -m gsm.pipeline models`.", className="muted"))
     parts = [html.P("Four models. The two forecasts were backtested against simple baselines on future data they were not fitted on "
                     "(the row in bold is the one the dashboard uses); the two anomaly screens have no ground truth: they are "
-                    "screening aids, not accuracy claims.", className="muted")]
+                    "screening aids, not accuracy claims. The March 2024 test weeks were never used to fit or calibrate, but were "
+                    "looked at during development (the interval rule for the largest cells; a first rise rule): honest out-of-time "
+                    "results, not a pristine hold-out.", className="muted")]
     hs = card.get("hotspot")
     if hs:
         parts += [html.Div(f"1 · Hotspot forecast for {hs.get('horizon', 'the next 7 days')} (map view 'AI: forecast')", className="mini-t"),
                   _how(hs["summary"]),
                   _metric_table(hs["table"], hs["columns"]),
-                  html.P("Explore it: map view 'AI: backtest, forecast vs actual' shows every cell of an unseen March 2024 week "
+                  html.P("Explore it: map view 'AI: backtest, forecast vs actual' shows every cell of a March 2024 test week "
                          "against its 80 % interval (step the window through March with ◀ ▶).", className="lg-small lg-hint"),
                   *_rise_section(store, hs)]
     na = card.get("national")

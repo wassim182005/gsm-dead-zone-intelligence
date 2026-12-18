@@ -256,7 +256,7 @@
   "seconds": 127.4
  },
  "national": {
-  "summary": "Daily national drops are driven by fleet activity, so the forecast is a same-weekday median of the last 3 usable weeks with a public-holiday factor (official calendar) learned at each origin from past holidays only. 80 % / 50 % intervals = empirical quantiles of the out-of-sample error ratio at each horizon (rolling origin, May 2023-Mar 2024). Backtest (all horizons 1-7 days): 80 % interval fitted on 2023 errors covers 76 % of unseen 2024 days.",
+  "summary": "Daily national drops are driven by fleet activity, so the forecast is a same-weekday median of the last 3 usable weeks with a public-holiday factor (official calendar) learned at each origin from past holidays only. 80 % / 50 % fan = empirical quantiles of the error ratio actual / forecast at each horizon over the whole rolling-origin backtest (May 2023-Mar 2024), so the fan is calibrated on that period; the method was also chosen on it. Backtest (all horizons 1-7 days): Honest check: an 80 % interval fitted on 2023 errors covers 76 % of the 90 later 2024 days (nominal 80 %).",
   "table": [
    {
     "model": "seasonal_naive",

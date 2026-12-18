@@ -1043,6 +1043,24 @@ def compare(wd, bpreset, hours, daytypes, mob, tab):
     return panels.compare(STORE, a, parts, fmt_window(a), lab_b, movers(a, parts))
 
 
+@app.callback(Output("window", "data", allow_duplicate=True), Output("bpreset", "value", allow_duplicate=True),
+              Output("player", "disabled", allow_duplicate=True),
+              Input({"type": "cmp-go", "index": ALL}, "n_clicks"), prevent_initial_call=True)
+def cmp_go(clicks):
+    """Compare tab: a suggested comparison sets window A and period B in one click."""
+    trig = ctx.triggered_id
+    if not isinstance(trig, dict) or not ctx.triggered or not ctx.triggered[0].get("value"):
+        return (no_update,) * 3
+    k = int(trig["index"])
+    if k == 3:
+        f = finding_record(1)
+        s = datetime.fromisoformat(f["week"])
+        a, b = (s, s + timedelta(days=7)), "prev"
+    else:
+        a, b = [(preset_range("ramadan23"), "all"), (preset_range("summer23"), "winter"), (preset_range("last4w"), "yoy")][k]
+    return {"start": a[0].isoformat(), "end": a[1].isoformat()}, b, True
+
+
 @app.callback(Output("view", "value", allow_duplicate=True), Output("mapstate", "data", allow_duplicate=True),
               Output("selected", "data", allow_duplicate=True), Output("player", "disabled", allow_duplicate=True),
               Input({"type": "mover-go", "index": ALL}, "n_clicks"), State("mapstate", "data"), prevent_initial_call=True)

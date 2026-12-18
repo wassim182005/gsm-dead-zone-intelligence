@@ -13,13 +13,14 @@ Every number here was produced by the code in this repository (`reports/*.json`,
   time**. The top 5 zones (Algiers, Constantine, Oran, Batna, Annaba) hold 31 %. The top 7 keep
   their rank within ±2 when doubtful GPS data is removed. Bejaia (#8) falls to #18 without drops
   whose position was inferred.
-- **Hidden change.** Testing every hexagon on every pair of weeks against the national split finds
-  4,995 FDR-controlled changes that national totals hide.
+- **Hidden change.** Testing every r4–r6 hexagon on every pair of weeks against the national split
+  finds 4,995 significant changes (BH-FDR per resolution, de-duplicated across scales) that national
+  totals hide.
   - Near Oran, drops jumped **889 → 3,500 in one week** while national drops moved +0.3 %, and fell
     back the next week.
-  - Timimoun (56 → 444, Mar 2024) and Setif (58 → 355, Feb 2024) show lasting rises: the new level still held three weeks later.
-  - A change we first spotted in our own exploratory analysis, r4 cell 8438a11ffffffff near Beni Abbes
-    (196 → 570 drops, +82 % drop time, week of 11 Feb 2024), is recovered by the scan at rank 44 of 4,995.
+  - Timimoun (56 → 444, Mar 2024) and Setif (58 → 355, Feb 2024) show lasting rises: more than half of the jump was still there over the next 3 weeks (Timimoun 59 %, Setif 92 %).
+  - A change we first spotted in our own exploratory analysis, r4 cell 8438a11ffffffff ~150 km SW of Beni Abbes
+    (196 → 570 drops, +82 % drop time, week of 11 Feb 2024), is recovered by the scan at rank 44 of 4,995 (a one-week spike).
 - **Evolution.** At r7, 276 hotspots are persistent all year, 22 emerging (hot only since early
   2024) and 12 fading.
 - **Bias.**
@@ -35,10 +36,10 @@ Every number here was produced by the code in this repository (`reports/*.json`,
   - 21 % of drops have no start position.
   - A blank map area is always *unknown*, never good coverage.
 - **Forecast.** On unseen March 2024 weeks, the next-week hotspot forecast has 14 % lower error
-  than the best naive baseline. Its 80 % interval covers 86 % of cells, and 79–90 % at every
-  forecast size.
+  than the best naive baseline. Its 80 % interval covers 86 % of cell-weeks overall (marginal; small
+  integer counts over-cover) and 78.5–90 % by forecast size, mid-size cells slightly under 80 %.
   - 33 r7 cells are expected to rise in the week after the data ends. When the same rule ran on the
-    unseen weeks, 58 % of flagged cells rose, against 32 % of unflagged cells at a similar level.
+    four test weeks, 58 % of 220 flagged cell-weeks rose, against 32 % of unflagged cell-weeks at a similar level.
     It held in each of the four weeks.
   - Each forecast is explained by its two strongest SHAP drivers.
 
@@ -54,7 +55,7 @@ Every number here was produced by the code in this repository (`reports/*.json`,
 - the national forecast's holiday adjustment, plotted;
 - a 7-step guided tour that resets every filter at each step.
 
-All of it is regression-tested: 21 unit tests, and 52 end-to-end checks of the running app, plus a
+All of it is regression-tested: 21 unit tests, and 54 end-to-end checks of the running app, plus a
 headless-Chrome pass.
 
 **Contents:**
@@ -333,8 +334,10 @@ The tooltip shows the cell's month-by-month pattern (●/○) and its trend.
 Limits:
 - A fall in drops can mean fewer vehicles went there, because the log records only drops. The
   investigation card says so on every decrease.
-- Weekly tests at r6 are many. FDR control keeps the expected share of false findings below 0.1 %,
-  but a finding is a lead to investigate, not a verdict.
+- Weekly tests are many. Benjamini–Hochberg is applied per resolution under a binomial null; drops of
+  one session are correlated (overdispersion), so the q-values are nominal and optimistic, and the
+  4,995 are a de-duplicated union with no single FDR guarantee. A finding is a ranked lead to
+  investigate, not a verified change.
 
 ---
 
@@ -704,7 +707,7 @@ Four models feed the map and timelines. All of them follow the same rules (`gsm/
 | Baselines first | The two **forecasts** are compared with simple baselines on future data they were not fitted on: the hotspot forecast on four held-out March 2024 weeks, the national forecast on a rolling-origin backtest (§4.2). The anomaly score and the unusual-day flags have no ground truth: they are screening aids and carry no accuracy claim. |
 | No look-ahead through the calendar | Calendar features come from the **official public-holiday list**, known in advance. During review we found that an earlier version used the dashboard's descriptive "holiday-like" class, which is derived from each day's own volume. We replaced it. The effect was small: hotspot test MAE 7.41 → 7.46 (on the earlier cell universe, before the eligibility fix of §4.1), national MAPE 9.1 % → 9.5 % (11.3 % after the later past-only holiday-factor fix, §4.2). |
 | Calibrated intervals | Hotspot intervals are calibrated on February 2024, after the training weeks (the same weeks also serve for early stopping, so they are not strictly unseen), then checked on the March 2024 test weeks. National intervals are quantiles of out-of-sample errors (§4.2). |
-| Deterministic runs | Fixed seeds, order-preserving joins, deterministic LightGBM. Two consecutive runs produced identical model cards. |
+| Deterministic runs | Fixed seeds, order-preserving joins, LightGBM in deterministic mode. A development check of two consecutive runs gave identical model cards apart from the run-time fields. |
 
 ### 4.1 Hotspot forecast: next 7 days per 5 km² cell (map view *AI: forecast next 7 days*)
 
@@ -826,8 +829,9 @@ rate x3.41 · last-91-day rate x2.47". The inspector also gives the cell's recen
   | 23 Mar | 25 | 56 % | 32 % |
 
   It held in every week at r6 and r5 too.
-- **Reading:** flagged cells rise about **twice as often** as unflagged cells at a similar level, but
-  about 4 in 10 do not. The evidence is four weeks of one season, which includes Ramadan. The tab
+- **Reading:** flagged cell-weeks rise about **twice as often** as unflagged cell-weeks at a similar
+  level, but about 4 in 10 do not. The comparison controls for size only; no trend-only rule (e.g.
+  7-day vs 28-day rate) was tested against it. The evidence is four weeks of one season, which includes Ramadan. The tab
   presents it as a warning list, not a certainty.
 - **Next week:** 33 r7 cells are flagged.
 - **Where it is stored:** the rule and its backtest are in `model_card.json`
@@ -862,10 +866,13 @@ Rolling-origin backtest, horizons 1–7 days, May 2023 – March 2024:
 | Median of last 3 same weekdays | 4,134 | 28.3% | 1799 |
 | **+ public-holiday factor (past holidays only)** | **2,868** | **11.3%** | 1799 |
 
-The intervals are empirical quantiles of the out-of-sample ratio actual / forecast at each horizon.
-**Honest check:** quantiles fitted on 2023 errors only cover **76 %** of unseen 2024
-days (nominal 80 %), a slight under-coverage that we report rather than tune away. The fan chart uses
-quantiles from the whole backtest.
+The intervals are empirical quantiles of the ratio actual / forecast at each horizon.
+- **The fan chart** uses quantiles from the whole backtest (May 2023 – Mar 2024), so it is calibrated on
+  that period; the method (median of 3 + holiday factor) was also chosen on this backtest, so 11.3 % is
+  not a clean out-of-sample figure.
+- **Honest check:** quantiles fitted on 2023 errors only cover **76 %** of the 90 later 2024 days
+  (nominal 80 %; the same days at every horizon, so not 7 independent checks), a slight under-coverage
+  that we report rather than tune away.
 
 **Backtest explorer (map view *AI: backtest, forecast vs actual*).** The four unseen March 2024 weeks
 can be explored cell by cell. The week shown is the test week containing the time window, so ◀ ▶
@@ -901,7 +908,7 @@ flagged: **16 days**, 8 in each direction.
 
 | Direction | Days | Reading |
 |---|---|---|
-| Fewer drops than the footprint predicts (▼) | Mon 01 Jan 2024, Thu 29 Jun 2023, Wed 19 Jul 2023, Wed 28 Jun 2023, Mon 01 May 2023, Thu 28 Sep 2023, Wed 05 Jul 2023, Sat 22 Apr 2023 | Exactly the public holidays. The detector finds them **without being given the calendar**, which is a useful sanity check. |
+| Fewer drops than the footprint predicts (▼) | Mon 01 Jan 2024, Thu 29 Jun 2023, Wed 19 Jul 2023, Wed 28 Jun 2023, Mon 01 May 2023, Thu 28 Sep 2023, Wed 05 Jul 2023, Sat 22 Apr 2023 | All eight are public holidays: exactly the 8 of the year's 11 logged holidays that fall on a workday or a Saturday. The 3 Friday holidays are not flagged ▼, Friday being the quiet day already. The detector finds them **without being given the calendar**, which is a useful sanity check. |
 | More drops than the footprint predicts (▲) | All Fridays: Fri 29 Mar 2024, Fri 15 Mar 2024, Fri 21 Apr 2023 (Eid al-Fitr), Fri 09 Feb 2024, Fri 26 Jan 2024 and others | Mostly Ramadan and holiday Fridays. They reflect weekend activity patterns the simple model does not capture. |
 
 The ▲ days are therefore **a screening aid for the Compare tab, not proof of a network incident**.
@@ -926,7 +933,7 @@ step.
   - the JSON-precision trap with 64-bit H3 ids (the app stores ids as strings);
   - forecast calendar features known in advance (official holidays, Fri–Sat weekend).
 - **End-to-end reproduction:** `python -m gsm.pipeline` rebuilt every artefact from the raw CSVs
-  in one run. Running the models stage again gave an identical model card. Sorts are stable,
+  in one run. Running the models stage again gave an identical model card (run-time fields aside). Sorts are stable,
   joins keep their order, seeds are fixed and LightGBM runs in deterministic mode.
 - **Smoke tests** of every map view × resolution r4–r8 × six windows, plus a browser test of
   brushing, cell click, tooltips and tabs.
@@ -962,7 +969,7 @@ step.
   | 20 | tour ◀ Back (3 → 2, 5 → 4) kept the later step's window, map or view | every step sets every output; the smoke test asserts it for all 7 steps |
   | 21 | tour step 4 drew all segments: the filter reset wiped the drop it had just isolated | an isolated drop remembers its window and filters and is cleared only when they really change (asserted) |
 
-  In all, 53 checks drive 225 callbacks of the running app over HTTP. A headless-Chrome pass
+  In all, 54 checks drive 234 callbacks of the running app over HTTP. A headless-Chrome pass
   clicks through the same flows. One bug was found only in the real browser and is now asserted:
   64-bit ids inside the investigated finding rounded by JavaScript.
 - **Randomised robustness test** (`scripts/fuzz_dashboard.py [n] [seed]`). It draws random

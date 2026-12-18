@@ -12,8 +12,9 @@ and of **how much we actually know** about each place and hour.
   - 33 hotspots expected to rise next week;
   - the forecast backtest.
 - **Discover → Investigate (signature).** The dashboard finds hidden geographic changes by itself.
-  It tests every hexagon on every pair of weeks on its *share* of national drops, using an exact
-  binomial test with Benjamini–Hochberg FDR, and labels each change *lasting*, *one-week spike* or
+  It tests every r4–r6 hexagon on every pair of weeks on its *share* of national drops, using an exact
+  binomial test with Benjamini–Hochberg FDR (nominal: drops are correlated, so findings are ranked
+  leads, not verified changes), and labels each change *lasting*, *one-week spike* or
   *partly reverted*.
   - **#1:** a district 12 km SW of Oran jumped 889 → 3,500 drops in one week while national drops
     moved +0.3 %.
@@ -56,12 +57,13 @@ and of **how much we actually know** about each place and hour.
   with an FDR-controlled change map. The comparison ranks the places that moved most (excess drops),
   each one click from the map.
 - **AI layer (bonus).**
-  - LightGBM next-7-day hotspot forecast with conformal 80 % intervals, shown on the map with
+  - LightGBM next-7-day hotspot forecast with calibrated 80 % intervals (quantile models, widened by a
+    split-conformal rule for the largest cells), shown on the map with
     uncertainty. Each cell's forecast is explained by its two strongest SHAP drivers.
   - **Expected to rise next week**: an early-warning list. The cells are ringed on the forecast map
-    and shown in a recent → forecast dumbbell chart (click to fly). On unseen weeks, 58 % of flagged
-    cells rose, against 32 % of unflagged cells at a similar level, and it held in each of the four
-    weeks.
+    and shown in a recent → forecast dumbbell chart (click to fly). On the four March 2024 test weeks,
+    58 % of 220 flagged cell-weeks rose, against 32 % of unflagged cell-weeks at a similar level, and
+    it held in each week (one season; no trend-only rule was tested against it).
   - National fan chart, with its holiday adjustment plotted: a workday holiday cuts drops to about a
     fifth.
   - Isolation-Forest anomaly map.
@@ -137,7 +139,7 @@ python -m pytest -q
 ```
 
 **Before a demo**, with the dashboard running, drive every callback once (all time windows, map views,
-zoom levels, compare periods, selection, discoveries, tour and tabs; 53 checks in about a minute):
+zoom levels, compare periods, selection, discoveries, tour and tabs; 54 checks in about a minute):
 
 ```bash
 python scripts/smoke_dashboard.py

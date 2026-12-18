@@ -510,8 +510,9 @@ def stage_national() -> dict:
     pl.DataFrame(rows).write_parquet(MODELS_DIR / "national_forecast.parquet")
     card = {
         "summary": ("Daily national drops are driven by fleet activity, so the forecast is a same-weekday median of the last 3 usable "
-                    "weeks with a public-holiday factor (official calendar) learned at each origin from past holidays only. 80 % / 50 % intervals = empirical quantiles of the out-of-sample "
-                    "error ratio at each horizon (rolling origin, May 2023-Mar 2024). Backtest (all horizons 1-7 days):"),
+                    "weeks with a public-holiday factor (official calendar) learned at each origin from past holidays only. 80 % / 50 % fan = empirical quantiles of the error ratio "
+                    "actual / forecast at each horizon over the whole rolling-origin backtest (May 2023-Mar 2024), so the fan is calibrated "
+                    "on that period; the method was also chosen on it. Backtest (all horizons 1-7 days):"),
         "table": table, "columns": [("model", "model"), ("MAE", "MAE"), ("MAPE", "MAPE"), ("n", "n forecasts")],
         "pi80_coverage_2024_by_horizon": {str(h): c for h, c in cover.items()},
         "horizon": f"{last + timedelta(days=1):%a %d %b} - {last + timedelta(days=HORIZON):%a %d %b %Y}",
@@ -520,7 +521,8 @@ def stage_national() -> dict:
         "holiday_factor": round(float(np.median([r for _, r in hol_ratio])), 4) if hol_ratio else None,
         "horizon_holidays": [d.isoformat() for d in (last + timedelta(days=h) for h in range(1, HORIZON + 1)) if _cal_type(d) == "holiday_like"],
     }
-    card["summary"] += f" 80 % interval fitted on 2023 errors covers {np.mean(list(cover.values()))*100:.0f} % of unseen 2024 days."
+    card["summary"] += (f" Honest check: an 80 % interval fitted on 2023 errors covers {np.mean(list(cover.values()))*100:.0f} % of the "
+                        f"{max(len(v) for v in test_r.values())} later 2024 days (nominal 80 %).")
     print(f"  national: {table}")
     return card
 
