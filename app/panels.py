@@ -89,8 +89,8 @@ def legend(spec: dict, view: str) -> html.Div:
                      else "Value-suppressing palette: the less evidence a cell has, the fewer colour steps it may use.", className="lg-small"),
         ])]
         if spec["view"] == "forecast":
-            body.append(html.Div("Forecast cells: every cell with >= 1 drop in the 28 days before the forecast origin, whatever the time "
-                                 "window (the forecast is for next week).", className="lg-small"))
+            body.append(html.Div("Forecast cells: every cell with >= 1 drop on the usable days of the 28 days up to the forecast origin, "
+                                 "whatever the time window (the forecast is for next week).", className="lg-small"))
             body.append(html.Div([html.Span("◉", className="ring-key"), " ring = r7 cell expected to rise next week "
                                   "(forecast >= 1.25x its recent level and >= 5 drops above it): ", html.B("dark"), " = plan a field check, ",
                                   html.B("blue", style={"color": "#1b64be"}), " = watch (its interval held in fewer than 3 of its 4 test weeks); "
@@ -245,12 +245,14 @@ def decision(rd: dict, rec: list[dict]) -> tuple[str, str, str] | None:
         return None
     inside = sum(r["lo"] <= r["actual"] <= r["hi"] for r in rec)
     hi = rd["hi"]
-    if rec and inside >= 3:
-        return ("Suggested action: plan a field check.", f"It is flagged to rise and its interval held in {inside} of {len(rec)} test weeks "
-                                                          f"here. Rule: flagged + record >= 3 of 4.", "act")
-    why = (f"its interval held in only {inside} of {len(rec)} test weeks here" if rec else "it has no test-week record")
+    if len(rec) == 4 and inside >= 3:            # a complete record of the 4 test weeks is required to act
+        return ("Suggested action: plan a field check.", f"It is flagged to rise and its interval held in {inside} of its 4 test weeks "
+                                                          f"here. Rule: flagged + interval held in >= 3 of 4 test weeks.", "act")
+    why = (f"its interval held in only {inside} of {len(rec)} test weeks here" if len(rec) == 4
+           else f"it has only {len(rec)} of the 4 test weeks on record" if rec else "it has no test-week record")
     return ("Suggested action: watch, do not dispatch yet.", f"It is flagged to rise, but {why}. Escalate if next week's count exceeds "
-                                                             f"{hi:,.0f} (the top of its 80 % interval). Rule: flagged + record < 3 of 4.", "watch")
+                                                             f"{hi:,.0f} (the top of its 80 % interval). Rule: flagged + fewer than 3 of 4 "
+                                                             "test weeks inside (or an incomplete record).", "watch")
 
 
 def place_findings(store: Store, cell: int, res: int) -> list:
@@ -760,7 +762,8 @@ def drill_info(store: Store, f: dict) -> dict | None:
 
 def drill_text(d: dict, up: bool) -> str:
     what = "extra drops" if up else "missing drops"
-    txt = (f"one of its {d['n_cells']} r7 cells carries {d['part'] * 100:.0f} % of the {what} beyond the national trend among the "
+    txt = (f"one of its {d['n_cells']} r7 cells carries {d['part'] * 100:.0f} % of the {what} beyond the national trend (the week "
+           f"before scaled by the national change) among the "
            f"sub-cells that {'rose' if up else 'fell'} ({d['ex']:+,.0f} of {d['gross']:+,.0f}; {d['n_prev']:,} → {d['n_now']:,} drops).")
     if d["offset"]:
         txt += (f" Neighbouring sub-cells moved the other way ({d['opp']:+,.0f}), so part of the change is a shift inside the cell: "
@@ -959,12 +962,16 @@ def _calibration(store: Store, hs: dict) -> list:
     exp_weak = (1 - p) ** 4 + 4 * p * (1 - p) ** 3 + 6 * p ** 2 * (1 - p) ** 2
     rows = rise_list(store, k=10_000)
     fw = sum(r["inside"] <= 2 for r in rows)
+    pooled = float(((hs.get("results") or {}).get("LightGBM Poisson (+conformal 80 %)") or {}).get("PI80_coverage") or 0)
     return [html.Div("How honest is the 80 % interval? Overall, by size and per cell (March 2024 test weeks)", className="mini-t"),
             dcc.Graph(figure=F.calibration_figure(by_size, rec, p), config=CFG),
             html.P(f"By size the interval holds {min(by_size.values()) * 100:.1f}-{max(by_size.values()) * 100:.1f} %"
                    + (" (some sizes slightly under 80 %)" if min(by_size.values()) < 0.8 else "") + ". "
-                   f"Per cell, the records of the {per.height:,} r7 cells with 4 test weeks match chance at the overall rate ({p * 100:.0f} %): "
-                   f"{weak * 100:.1f} % held their interval in 2 weeks or fewer, {exp_weak * 100:.1f} % expected. "
+                   f"Per cell, the records of the {per.height:,} r7 cells with 4 test weeks are close to chance at their overall rate "
+                   f"({p * 100:.1f} %; {pooled * 100:.0f} % over all cell-weeks): "
+                   f"{weak * 100:.1f} % held their interval in 2 weeks or fewer, {exp_weak * 100:.1f} % expected; "
+                   f"slightly more very poor records than chance ({sum(v for k, v in rec.items() if k <= 1):,} in at most 1 week, "
+                   f"{per.height * ((1 - p) ** 4 + 4 * p * (1 - p) ** 3):,.0f} expected), so mild cell-to-cell variation. "
                    + (f"The flagged cells are different: {fw} of the {len(rows)} expected to rise did as badly. The flag picks cells where the "
                       "model departs from the recent level, and that is where it has been wrong more often - so the action rule reads "
                       "each cell's own record." if rows else ""),
@@ -978,9 +985,10 @@ def _split_note(store: Store) -> list:
     return [html.Div([html.B(f"Read through each cell's own record: {sp['act']} to check, {sp['watch']} to watch. "),
                       f"A cell whose interval held in at least 3 of its 4 test weeks gets 'plan a field check' (dark ring); the others "
                       f"'watch, escalate above the top of the interval' (blue ring). {sp['watch_over']} of the {sp['watch']} were mostly "
-                      "over-forecast in the test weeks: for them the flag partly reflects the model expecting an older, higher level to "
-                      "come back. A written rule, not a model; four weeks are a thin record for one cell (a well-calibrated cell shows "
-                      "1 of 4 or worse about 3 % of the time).", ], className="lg-small decision watch")]
+                      "over-forecast in the test weeks: their forecasts lean on older, higher levels. A written rule, not a model, and "
+                      "descriptive: it reads the same four weeks used to evaluate the forecast, so it has not been validated on later "
+                      "weeks. Four weeks are a thin record for one cell (at the overall rate, about 2 % of cells would show 1 of 4 or "
+                      "worse by chance alone).", ], className="lg-small decision watch")]
 
 
 def _how(text: str) -> html.Details:

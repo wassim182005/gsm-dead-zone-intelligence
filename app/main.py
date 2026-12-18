@@ -503,8 +503,8 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
             lg_note = "Not available at this hex size: the models are fitted and validated at r5-r7."
         elif view == "forecast":
             fc = STORE.models.get("model_card", {}).get("hotspot", {})
-            note = (f" · LightGBM forecast for {fc.get('horizon', 'the next 7 days')} of every cell with >= 1 drop in the 28 days before the "
-                    "origin, whatever the window; 80 % interval in the tooltip")
+            note = (f" · LightGBM forecast for {fc.get('horizon', 'the next 7 days')} of every cell with >= 1 drop on the usable days of the "
+                    "28 days up to the origin, whatever the window; 80 % interval in the tooltip")
         else:
             note = " · share of a cell's drops scored as telemetry anomalies (Isolation Forest, top 1 %), whole history, whatever the window"
     else:

@@ -842,12 +842,18 @@ acts on one. So every forecast cell (r5–r7) shows, under the map:
 - its **track record**: on each of the four test weeks, the interval the model gave one week ahead
   against what happened (bars coloured inside / below / above);
 - a **suggested action** when it is flagged to rise. This is a written rule, not a model:
-  - *plan a field check* when the cell's interval held in at least 3 of its 4 test weeks;
+  - *plan a field check* when the cell's interval held in at least 3 of its 4 test weeks (a complete
+    record is required);
   - otherwise *watch, do not dispatch yet*, and escalate if next week's count exceeds the top of the
     80 % interval.
+  - The rule is **descriptive, not validated**: it reads the same four March weeks used to evaluate the
+    forecast, and the flagged cells are selected for departing from their recent level, so regression to
+    the mean is likely. It is a reading aid for the operator, not a claim that it improves outcomes.
 - **How the drill-down splits a discovery.** The test is on the cell's *share* of national drops, so the
   drill-down splits the same quantity: each r7 sub-cell's excess over the national trend,
-  n_now − n_prev × (N_now / N_prev), on the test's own usable days (an earlier version also counted
+  n_now − n_prev × (N_now / N_prev), on the test's own usable days (the week before scaled by the
+  national change; proportional to the test's pooled excess (n2·N1 − n1·N2)/(N1 + N2), so shares agree,
+  but the drop counts are not the test's `excess` column) (an earlier version also counted
   outage days, so 102 of the 4,995 drill-downs did not add up to the tested totals; all 4,995 now do,
   and `scripts/verify_drill.py` checks it). Counts would mislead: a cell can gain share while its drops fall
   (#281: 1,119 → 1,027 drops, yet +344 drops above the national trend). Sub-cells moving the other way can
@@ -857,23 +863,26 @@ acts on one. So every forecast cell (r5–r7) shows, under the map:
   A sub-cell is named only when it carries at least 40 %.
 - **The Oran case.** The r6 discovery drills down to r7: one cell (873823041ffffff, ~5 km²) carries
   **82 %** of the extra drops beyond the national trend (+2,180 of +2,657; 432 → 2,613 drops). It is one of the 33 cells flagged to rise next week
-  (forecast 31, 80 % interval 22–45, recent level 22), driven by its 91-day rate (×3.2): the model
-  expects the cell's older, higher level to return. In March its actual drops were 19, 18, 31 and 20,
+  (forecast 31, 80 % interval 22–45, recent level 22); the forecast leans on its 91-day rate (SHAP ×3.2),
+  well above its recent level. In March its actual drops were 19, 18, 31 and 20,
   below the interval in 3 of 4 weeks, so the model has been over-forecasting this cell. The rule
-  therefore says *watch*, not dispatch. The 86 % overall coverage is a rate over cells, not a promise for
-  one; the dashboard says so next to each cell's own record.
+  therefore says *watch*, not dispatch. The 86 % coverage (pooled over all r7 cell-weeks; 83.5 % among
+  cells with all 4 test weeks) is a rate over cells, not a promise for one; the dashboard says so next
+  to each cell's own record.
 - **The whole list, read this way.** Of the 33 flagged cells, **16** get *plan a field check* (dark ring)
   and **17** *watch* (blue ring). 14 of the 17 were mostly *over*-forecast in the test weeks.
-- **Per-cell honesty, and where it breaks.** Over the 12,281 r7 cells with four test weeks, per-cell
-  records match chance at the overall rate (83.5 %): 13.0 % held their interval in 2 weeks or fewer,
-  against 12.9 % expected if every cell were alike (231 cells in at most 1 week, 192 expected). So the
-  interval is honest cell by cell, not just on average. The flagged cells are different: **17 of the
+- **Per-cell honesty, and where it breaks.** Over the 12,281 r7 cells with four test weeks (83.5 %
+  inside among them), per-cell records are close to what chance alone would give: 13.0 % held their
+  interval in 2 weeks or fewer, against 12.9 % expected if every cell were alike. There are slightly
+  more very poor records than chance (231 cells in at most 1 week, 192 expected; variance of the
+  per-cell count 0.568 vs 0.550 binomial), so there is mild cell-to-cell variation. Four trials per cell
+  cannot prove per-cell calibration; they show no gross heterogeneity. The flagged cells are different: **17 of the
   33** held it in 2 weeks or fewer (52 %), 6 in at most 1. The flag picks cells where the model departs
   from the recent level, and that is where it has been wrong more often, which is exactly why the
   action rule reads each cell's own record. The AI tab shows both (coverage by size, and cells by
   record against the binomial expectation).
-- **Limits.** Four test weeks are a thin record for one cell: a perfectly calibrated cell shows 1 of 4 or
-  worse about 3 % of the time, and 2 of 4 or worse 18 % of the time. So the rule only decides between
+- **Limits.** Four test weeks are a thin record for one cell: at the observed 83.5 %, a cell shows 1 of 4
+  or worse about 1.6 % of the time and 2 of 4 or worse about 13 % (3 % and 18 % at a nominal 80 %). So the rule only decides between
   *watch* and *field check*; it never hides the flag.
 
 ### 4.2 National daily forecast (fan chart in the *AI* tab)

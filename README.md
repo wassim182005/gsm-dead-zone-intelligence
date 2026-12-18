@@ -68,17 +68,19 @@ and of **how much we actually know** about each place and hour.
     it held in each week (one season; no trend-only rule was tested against it).
   - **From discovery to decision.** Every forecast cell shows its own track record on the four test
     weeks (the interval the model gave a week ahead vs what happened) and, when it is flagged to rise,
-    a transparent suggested action: *plan a field check* if its interval held in at least 3 of 4 weeks,
-    otherwise *watch* and escalate above the top of the interval. The Oran case card drills down to the
+    a transparent suggested action: *plan a field check* if its interval held in at least 3 of its 4
+    test weeks, otherwise *watch* and escalate above the top of the interval. The rule is descriptive:
+    it reads the same four weeks used to evaluate the forecast, so it is not validated on later weeks. The Oran case card drills down to the
     r7 cell carrying 82 % of the spike's extra drops beyond the national trend (432 → 2,613 drops): it is
     flagged to rise, but its interval held
     in only 1 of 4 test weeks (3 below: over-forecast), so the action is *watch*, not dispatch.
     Coverage (86 %) is a rate over cells, not a promise for one, and the dashboard says so. Read this
     way, the 33 flagged cells split into **16 to check and 17 to watch** (dark and blue rings); 14 of the
-    17 were mostly over-forecast in the test weeks, so for them the flag partly reflects the model
-    expecting an older, higher level to come back. An interval-calibration chart shows why: across all
-    12,281 r7 cells with four test weeks, per-cell records match chance at the overall rate (13.0 % held
-    their interval in 2 weeks or fewer, 12.9 % expected), but 17 of the 33 flagged cells did. The list is
+    17 were mostly over-forecast in the test weeks: their forecasts lean on older, higher levels. An
+    interval-calibration chart shows why the record matters: across the 12,281 r7 cells with four test
+    weeks, per-cell records are close to chance at their overall rate (83.5 %; 13.0 % held their interval
+    in 2 weeks or fewer, 12.9 % expected, with slightly more very poor records than chance), but 17 of
+    the 33 flagged cells did that badly. The list is
     also downloadable as next week's action list (CSV).
   - National fan chart, with its holiday adjustment plotted: a holiday on a workday or a Saturday cuts
     drops to 6–26 % of a normal day.

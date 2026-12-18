@@ -974,7 +974,7 @@ check("early-warning list split by each cell's own record", _split)
 
 def _calib_csv():
     ai = texts(call("ai-body.children", {**S, "tabs.value": "ai"}, ("tabs.value",), "ai tab calibration"))
-    expect("How honest is the 80 % interval" in ai and "match chance" in ai and "flagged cells are different" in ai, "AI tab: calibration by size and per cell missing")
+    expect("How honest is the 80 % interval" in ai and "close to chance" in ai and "flagged cells are different" in ai, "AI tab: calibration by size and per cell missing")
     r = call("rise-csv.data", {**S, "rise-dl.n_clicks": 1}, ("rise-dl.n_clicks",), "action list csv")
     d = r.get("rise-csv.data") or {}
     body = d.get("content", "")
