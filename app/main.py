@@ -733,8 +733,8 @@ def case_day(click):
 TOUR = [
     ("The whole year at a glance",
      "16.1 M signal drops below 30 % over 13 months. Each hexagon crosses how often (blue) with how long (orange) the signal "
-     "drops: dark = both. Blank means no fleet evidence, never good coverage; hatched grey in the timelines means no data. "
-     "Press 👁 above the map to check the colours with colour-blind vision."),
+     "drops: dark = both. Blank means no fleet evidence, never good coverage. The strip under the map is the whole log, one bar "
+     "per day (hatched = no data): click a day or drag a period and every view follows. 👁 checks the colours with colour-blind vision."),
     ("Isolate the worst places",
      "One click on the legend keeps only the hexagons where drops are both frequent and long. The numbers in the legend "
      "count the cells of each class."),

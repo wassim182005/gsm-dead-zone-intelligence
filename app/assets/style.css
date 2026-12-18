@@ -232,3 +232,5 @@ body { background:#eef1f4; font-family:"Segoe UI Variable Text", "Segoe UI", sys
 .rb-go { flex:0 0 auto; font-size:11px; color:var(--blue); text-decoration:none; white-space:nowrap; }
 .rb-go:hover { text-decoration:underline; }
 html { scroll-behavior:smooth; }
+/* tour open: the map gives up the tour bar's height so the history ribbon stays on the first screen */
+.tour[style*="flex"] ~ .main .map-graph { height:calc(100vh - 404px); min-height:330px; }

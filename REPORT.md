@@ -974,7 +974,8 @@ step.
   - every drop type, map view and hexagon size;
   - random zooms and a randomly clicked hexagon.
 
-  Two runs (seeds 7 and 11) drove about 950 callbacks with 0 errors.
+  Two runs (seeds 7 and 11) drove about 950 callbacks with 0 errors; on the final build, seeds 71
+  and 83 drove 1,698 more, also with 0 errors.
 - **Data hygiene:**
   - persistence is computed over usable days only (an early version exceeded 100 % because outage
     days were counted);

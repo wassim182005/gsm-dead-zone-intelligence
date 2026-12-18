@@ -78,8 +78,9 @@ and of **how much we actually know** about each place and hour.
 Design, data-cleaning rules and validation are documented in **[REPORT.md](REPORT.md)**.
 
 > **Data confidentiality.** The competition dataset is confidential. It is **not** in this
-> repository, and neither is anything derived from it (`data/`, `*.parquet`, `*.csv` are
-> git-ignored). To run the dashboard, download the data from the competition page yourself.
+> repository, and neither is any record-level or cell-level derivative of it (`data/`, `*.parquet`,
+> `*.csv` are git-ignored). Only aggregate statistics appear, in REPORT.md and `reports/*.json`; the
+> cover image is synthetic. To run the dashboard, download the data from the competition page yourself.
 
 ---
 
@@ -160,7 +161,7 @@ python scripts/fuzz_dashboard.py 60 7     # random UI states (windows, filters, 
 
 | Time | Action | What to point out |
 |---|---|---|
-| 0:00 | Open the dashboard on the whole history (or press **🎬 Tour** for a scripted version of this demo) | KPIs show 16.1 M drops over 326 usable logging days. The overview marks 71 days without data (Oct–Nov 2023 missing, a Dec 2023 collector outage) in hatched grey, never as zero. The **Headlines** box states six facts found in the data as hero numbers: 22 % of all degraded time in one Algiers zone, the biggest hidden change (×3.9), 97 % of GPS jumps in 8 days, emerging and fading hotspots, 33 hotspots expected to rise, and the forecast backtest. Each is one click away from its evidence. |
+| 0:00 | Open the dashboard on the whole history (or press **🎬 Tour** for a scripted version of this demo) | KPIs show 16.1 M drops over 326 usable logging days. The history ribbon under the map shows all 397 days at once; the 71 days without data (Oct–Nov 2023 missing, a Dec 2023 collector outage) are hatched grey, never zero. Clicking a day there opens it everywhere. The **Headlines** box states six facts found in the data as hero numbers: 22 % of all degraded time in one Algiers zone, the biggest hidden change (×3.9), 97 % of GPS jumps in 8 days, emerging and fading hotspots, 33 hotspots expected to rise, and the forecast backtest. Each is one click away from its evidence. |
 | 0:40 | **Frequency × duration** map at national zoom | The 3 × 3 legend reads as follows: dark blue = frequent short drops (dense northern road network); orange = rare but long (southern corridors); dark = frequent *and* long, the worst places. **Click the dark corner square of the legend** to isolate the frequent-and-long class. Press **👁** to see the same map with deuteranopia, protanopia or tritanopia: the classes stay distinct. |
 | 1:20 | Zoom into Algiers | Hexagons refine automatically r4 → r8. Click a dark hexagon: the inspector shows its rate with 90 % CI, persistence, dead-zone type, start → end segments (stationary vs moving), daily series and duration histogram. **Click a start point** to isolate one drop (bold start → end, flags decoded in the inspector). Red lines are GPS jumps: shown and labelled. The drop counts in national totals, but its positions are never used on the map. |
 | 2:10 | Press **▶ Play**, pause, then pick the **One hour** preset and press **▶ Play** again | On a long window Play steps the year week by week, with colour classes fixed so weeks compare; the October gap shows NO DATA, never "good coverage". On one hour it replays that day hour by hour on the day's fixed scale. At 1 hour the zoom chart becomes a Gantt of individual drops: drops already running are dotted, drops continuing after the hour are marked ▶. |
