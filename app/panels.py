@@ -721,18 +721,34 @@ def _verdict(f: dict, ce: dict, up: bool) -> html.Div:
 
 
 def drill_info(store: Store, f: dict) -> dict | None:
-    """The r7 cell (~5 km2) that carries most of a discovery's net change, with its forecast, track record and suggested action."""
+    """The r7 cell (~5 km2) that carries most of a discovery, with its forecast, track record and suggested action.
+
+    The test is on the cell's share of national drops, so the drill-down splits the same quantity: each sub-cell's excess
+    over the national trend, n_now - n_prev x (N_now / N_prev), on the test's own usable days. Sub-cells moving the other
+    way can make one sub-cell exceed 100 % of the net excess; the headline share is therefore taken over the sub-cells
+    moving in the finding's direction (never above 100 %), and the offset is reported beside it."""
     from datetime import date as _d
     res = int(f["res"])
-    if res >= 7:
+    if res >= 7 or not f.get("N_prev"):
         return None
     dr = store.drill(h3.str_to_int(f["cell_s"]), res, _d.fromisoformat(f["prev"]), _d.fromisoformat(f["week"]))
-    if dr.is_empty() or dr["part"][0] is None or dr["part"][0] < 0.4:
+    if dr.is_empty():
         return None
-    top = dr.row(0, named=True)
+    up = f["direction"] == "up"
+    e = dr.with_columns((pl.col("n_now") - pl.col("n_prev") * (f["N_now"] / f["N_prev"])).alias("ex"))
+    same = e.filter(pl.col("ex") > 0 if up else pl.col("ex") < 0).sort("ex", descending=up)
+    if same.is_empty():
+        return None
+    gross, net = float(same["ex"].sum()), float(e["ex"].sum())
+    opp = float(e.filter(pl.col("ex") < 0 if up else pl.col("ex") > 0)["ex"].sum())
+    top = same.row(0, named=True)
+    part = float(top["ex"] / gross)
+    if part < 0.4:
+        return None
     c7 = int(top["cell"])
-    out = {"cell": c7, "cell_s": h3.int_to_str(c7), "n_prev": int(top["n_prev"]), "n_now": int(top["n_now"]), "part": float(top["part"]),
-           "n_cells": dr.height, "fc": None, "rec": track_record(store, c7, 7), "act": None}
+    out = {"cell": c7, "cell_s": h3.int_to_str(c7), "n_prev": int(top["n_prev"]), "n_now": int(top["n_now"]), "part": part,
+           "ex": float(top["ex"]), "gross": gross, "net": net, "opp": opp, "part_net": float(top["ex"] / net) if net else None,
+           "offset": abs(opp) >= 0.1 * abs(gross), "n_cells": dr.height, "fc": None, "rec": track_record(store, c7, 7), "act": None}
     fc = store.models.get("hotspot_forecast")
     if fc is not None:
         r = fc.filter((pl.col("res") == 7) & (pl.col("cell") == c7))
@@ -742,14 +758,22 @@ def drill_info(store: Store, f: dict) -> dict | None:
     return out
 
 
+def drill_text(d: dict, up: bool) -> str:
+    what = "extra drops" if up else "missing drops"
+    txt = (f"one of its {d['n_cells']} r7 cells carries {d['part'] * 100:.0f} % of the {what} beyond the national trend among the "
+           f"sub-cells that {'rose' if up else 'fell'} ({d['ex']:+,.0f} of {d['gross']:+,.0f}; {d['n_prev']:,} → {d['n_now']:,} drops).")
+    if d["offset"]:
+        txt += (f" Neighbouring sub-cells moved the other way ({d['opp']:+,.0f}), so part of the change is a shift inside the cell: "
+                f"this one sub-cell is {d['part_net'] * 100:.0f} % of the net excess ({d['net']:+,.0f})." if d["part_net"] is not None else "")
+    return txt
+
+
 def drill_block(store: Store, f: dict) -> list:
     d = drill_info(store, f)
     if not d:
         return []
     up = f["direction"] == "up"
-    kids = [html.Div([html.B("Where exactly (r7, ~5 km2): "),
-                      f"one of its {d['n_cells']} r7 cells carries {d['part'] * 100:.1f} % of the net {'increase' if up else 'fall'}: "
-                      f"{d['n_prev']:,} → {d['n_now']:,} drops."], className="lg-small")]
+    kids = [html.Div([html.B("Where exactly (r7, ~5 km2): "), drill_text(d, up)], className="lg-small")]
     fc = d["fc"]
     if fc is not None:
         bits = [f"next week's forecast {fc['pred']:,.0f} drops (80 % {fc['lo']:,.0f}-{fc['hi']:,.0f}) vs a recent level of {fc['naive']:,.0f}"

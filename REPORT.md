@@ -55,7 +55,7 @@ Every number here was produced by the code in this repository (`reports/*.json`,
 - the national forecast's holiday adjustment, plotted;
 - a 7-step guided tour that resets every filter at each step.
 
-All of it is regression-tested: 21 unit tests, and 57 end-to-end checks of the running app, plus a
+All of it is regression-tested: 21 unit tests, and 58 end-to-end checks of the running app, plus a
 headless-Chrome pass.
 
 **Contents:**
@@ -845,8 +845,18 @@ acts on one. So every forecast cell (r5–r7) shows, under the map:
   - *plan a field check* when the cell's interval held in at least 3 of its 4 test weeks;
   - otherwise *watch, do not dispatch yet*, and escalate if next week's count exceeds the top of the
     80 % interval.
+- **How the drill-down splits a discovery.** The test is on the cell's *share* of national drops, so the
+  drill-down splits the same quantity: each r7 sub-cell's excess over the national trend,
+  n_now − n_prev × (N_now / N_prev), on the test's own usable days (an earlier version also counted
+  outage days, so 102 of the 4,995 drill-downs did not add up to the tested totals; all 4,995 now do,
+  and `scripts/verify_drill.py` checks it). Counts would mislead: a cell can gain share while its drops fall
+  (#281: 1,119 → 1,027 drops, yet +344 drops above the national trend). Sub-cells moving the other way can
+  push one sub-cell above 100 % of the *net* excess (205 findings). So the share shown is taken over the
+  sub-cells moving in the finding's direction (never above 100 %); when the opposite movement reaches
+  10 % of it, the card adds that part of the change is a shift inside the cell, with the net share.
+  A sub-cell is named only when it carries at least 40 %.
 - **The Oran case.** The r6 discovery drills down to r7: one cell (873823041ffffff, ~5 km²) carries
-  **83.5 %** of the net increase (432 → 2,613 drops). It is one of the 33 cells flagged to rise next week
+  **82 %** of the extra drops beyond the national trend (+2,180 of +2,657; 432 → 2,613 drops). It is one of the 33 cells flagged to rise next week
   (forecast 31, 80 % interval 22–45, recent level 22), driven by its 91-day rate (×3.2): the model
   expects the cell's older, higher level to return. In March its actual drops were 19, 18, 31 and 20,
   below the interval in 3 of 4 weeks, so the model has been over-forecasting this cell. The rule
@@ -1000,8 +1010,9 @@ step.
   | 22 | the forecast map drew only forecast cells with drops in the current window, unlike the eligibility rule | model maps ignore the window; legend and caption state the rule (asserted for three windows) |
   | 23 | daily bars centred on midnight: a brush or window edge cut bars in half and could add a day | bars cover exactly their day (or hour); a ribbon drag keeps the days whose bar centre it covers (asserted) |
   | 24 | 'unseen', 'held-out', FDR and coverage wording broader than the method (independent review) | narrowed in the dashboard, README, REPORT and write-up |
+  | 25 | 102 of 4,995 drill-downs did not add up to the tested totals (outage days counted), and raw counts gave 'contributions' above 100 % or of the wrong sign | drill-down on the test's usable days and on the excess over the national trend; offsets reported (all 4,995 checked by `scripts/verify_drill.py`) |
 
-  In all, 57 checks drive 243 callbacks of the running app over HTTP. A headless-Chrome pass
+  In all, 58 checks drive 249 callbacks of the running app over HTTP. A headless-Chrome pass
   clicks through the same flows. One bug was found only in the real browser and is now asserted:
   64-bit ids inside the investigated finding rounded by JavaScript.
 - **Randomised robustness test** (`scripts/fuzz_dashboard.py [n] [seed]`). It draws random

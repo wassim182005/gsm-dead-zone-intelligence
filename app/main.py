@@ -862,7 +862,8 @@ def tour_apply(step, ms, fit):
             lat, lon = h3.cell_to_latlng(d["cell_s"])
             out = [full, "forecast", "prev", {"zoom": DRILL_ZOOM, "center": {"lat": lat, "lon": lon}, "fly": fly},
                    {"cell": d["cell_s"], "res": 7}, "inspect", f, None, None, True]
-            text += (f"one r7 cell (~5 km2) carries {d['part'] * 100:.0f} % of the spike ({d['n_prev']:,} → {d['n_now']:,} drops). ")
+            text += (f"one r7 cell (~5 km2) carries {d['part'] * 100:.0f} % of the spike's extra drops beyond the national trend "
+                     f"({d['ex']:+,.0f} of {d['gross']:+,.0f}; {d['n_prev']:,} → {d['n_now']:,} drops). ")
             fc = d["fc"]
             if fc is not None:
                 text += (f"The forecast {'rings it among the cells expected to rise' if fc.get('worsen') else 'does not flag it'}: "

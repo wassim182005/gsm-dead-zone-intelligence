@@ -931,6 +931,30 @@ def _eligibility():
 check("AI eligibility: the forecast map ignores the time window", _eligibility)
 
 
+def _case(rank):
+    ids = [{"id": {"index": rank, "type": "disc-go"}, "property": "n_clicks", "value": 1}]
+    vals = {**S, '{"index":["ALL"],"type":"disc-go"}.n_clicks': ids, '{"index":["ALL"],"type":"disc-child"}.n_clicks': []}
+    inv = call("window.data", vals, ('{"index":%d,"type":"disc-go"}.n_clicks' % rank,), f"investigate #{rank}", hint="disc-go")
+    st = {**S, "window.data": inv["window.data"], "selected.data": inv["selected.data"], "finding.data": inv["finding.data"],
+          "view.value": "change", "mapstate.data": inv["mapstate.data"]}
+    return texts(call("inspector.children", st, ("finding.data",), f"case card #{rank}"))
+
+
+def _drill_sums():
+    import re as _re
+    c1, c69, c281 = _case(1), _case(69), _case(281)
+    m = _re.search(r"carries (\d+) % of the extra drops", c1)
+    expect(m and 40 <= int(m.group(1)) <= 100 and "shift inside" not in c1, f"#1 drill: {c1[c1.find('Where exactly'):][:160]}")
+    expect("shift inside the cell" in c69 and "net excess" in c69, "#69: offsetting sub-cells should be reported")
+    expect("Where exactly (r7" not in c281, "#281 (share up while drops fell, no dominant sub-cell) must not name a sub-cell")
+    pcts = [int(x) for x in _re.findall(r"carries (\d+) % of the", c1 + c69)]
+    expect(all(p <= 100 for p in pcts), f"a drill-down share above 100 %: {pcts}")
+    return f"#1 {m.group(1) if m else '?'} % of the extra drops · #69 offset reported · #281 no sub-cell claimed · shares <= 100 %"
+
+
+check("drill-down on the tested quantity (excess, usable days, offsets)", _drill_sums)
+
+
 def _split():
     import re as _re
     r = call("map.figure", {**S, "view.value": "forecast", "mapstate.data": {"zoom": 6.1, "center": {"lat": 35.3, "lon": 3.0}}},

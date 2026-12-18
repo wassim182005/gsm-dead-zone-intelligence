@@ -395,7 +395,8 @@ class Store:
         if to <= res or to not in self.cubes:
             return pl.DataFrame()
         p0, w0 = prev, week
-        cube = self.cubes[to].filter(pl.col("day").is_between(p0, w0 + timedelta(days=6)))
+        usable = self.days.filter(pl.col("logging").is_in(["ok", "partial"]))["day"].implode()   # the change test's own days
+        cube = self.cubes[to].filter(pl.col("day").is_between(p0, w0 + timedelta(days=6)) & pl.col("day").is_in(usable))
         cube = cube.filter(plh3.cell_to_parent("cell", res) == cell) if res < to else cube
         g = cube.group_by("cell").agg(pl.col("n").filter(pl.col("day") < w0).sum().alias("n_prev"),
                                       pl.col("n").filter(pl.col("day") >= w0).sum().alias("n_now"))

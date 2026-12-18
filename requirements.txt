@@ -1,4 +1,4 @@
-# Python 3.11+ (developed and tested on 3.13, Windows 11). All OSI-approved licences.
+# Python 3.12+ (numpy 2.5, scipy 1.18 and scikit-learn 1.10 require it; developed and tested on 3.13, Windows 11). All OSI-approved licences.
 polars==2.2.0
 polars-h3==0.7.1
 h3==4.5.1
