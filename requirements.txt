@@ -1,0 +1,13 @@
+# Python 3.11+ (developed and tested on 3.13, Windows 11). All OSI-approved licences.
+polars==2.2.0
+polars-h3==0.7.1
+h3==4.5.1
+pyarrow==26.0.1
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.10.0
+lightgbm==4.7.0
+plotly==7.2.0
+dash==4.5.2
+pytest==9.2.0
+matplotlib==3.11.2   # scripts/make_cover.py only

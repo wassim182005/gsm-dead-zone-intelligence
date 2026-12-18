@@ -1,0 +1,208 @@
+"""Static page structure."""
+from __future__ import annotations
+
+from dash import dcc, html
+
+from .panels import DISC_FILTERS
+
+MAP_VIEWS = [
+    {"label": "Frequency x duration", "value": "bivariate"},
+    {"label": "Persistence + confidence", "value": "persistence"},
+    {"label": "Dead-zone type", "value": "typology"},
+    {"label": "Evidence (bias)", "value": "evidence"},
+    {"label": "Change vs period B", "value": "change"},
+    {"label": "History: hotspot trajectories", "value": "trajectory"},
+    {"label": "AI: forecast next 7 days", "value": "forecast"},
+    {"label": "AI: anomaly score", "value": "anomaly"},
+    {"label": "AI: backtest, forecast vs actual (Mar 2024)", "value": "backtest"},
+    {"label": "Frequency only", "value": "frequency"},
+    {"label": "Duration only", "value": "duration"},
+]
+
+WINDOW_PRESETS = [
+    {"label": "Whole history (Mar 2023 - Mar 2024)", "value": "all"},
+    {"label": "Last 4 weeks of data", "value": "last4w"},
+    {"label": "Ramadan 2023", "value": "ramadan23"},
+    {"label": "Summer 2023 (Jun-Aug)", "value": "summer23"},
+    {"label": "Winter 2023-24 (after outage)", "value": "winter"},
+    {"label": "Dec 2023 (logging outage)", "value": "dec_outage"},
+    {"label": "One working week (11-18 Feb 2024)", "value": "week"},
+    {"label": "One day (Wed 14 Feb 2024)", "value": "day"},
+    {"label": "One hour (14 Feb 2024 08:00)", "value": "hour"},
+    {"label": "Custom window (brushed, stepped or investigated)", "value": "custom", "disabled": True},
+]
+
+COMPARE_PRESETS = [
+    {"label": "Previous period of equal length", "value": "prev"},
+    {"label": "Same weekdays 52 weeks earlier", "value": "yoy"},
+    {"label": "Whole history (baseline)", "value": "all"},
+    {"label": "Ramadan 2023", "value": "ramadan23"},
+    {"label": "Summer 2023 (Jun-Aug)", "value": "summer23"},
+    {"label": "Winter 2023-24", "value": "winter"},
+]
+
+
+def kpi(id_: str, label: str) -> html.Div:
+    return html.Div(className="kpi", children=[html.Div(label, id=id_ + "-label", className="kpi-label"), html.Div("-", id=id_, className="kpi-value"),
+                                                html.Div("", id=id_ + "-sub", className="kpi-sub")])
+
+
+GRAPH_CFG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d", "toImage"]}
+
+
+def build(store) -> html.Div:
+    total = int(store.days["n"].sum() or 0)
+    page = html.Div(id="page", className="page", children=[
+        dcc.Store(id="window", data={"start": store.t0.isoformat(), "end": store.t1.isoformat()}),
+        dcc.Store(id="mapstate", data={"zoom": 4.6, "center": {"lat": 31.0, "lon": 2.6}}),
+        dcc.Store(id="selected", data=None),
+        dcc.Store(id="seg", data=None),                 # one isolated drop (start -> end) of the selected cell
+        dcc.Store(id="finding", data=None),             # the discovery being investigated
+        dcc.Store(id="bivsel", data=None),              # bivariate class isolated from the legend (0-8)
+        dcc.Store(id="tour", data=None),                # guided demo: current step (None = closed)
+        dcc.Store(id="fitmap", data=0),
+        dcc.Download(id="zones-csv"), dcc.Download(id="case-md"),                 # bump to re-fit the map to Algeria in the real map size
+        dcc.Store(id="windowb", data=None),
+        dcc.Store(id="drawn", data=None),
+        dcc.Interval(id="player", interval=2000, disabled=True),
+        # --- slim product header: brand, the seven KPIs, the window
+        html.Header(className="top", children=[
+            html.Div(className="brand", children=[
+                html.Div(["GSM Dead-Zone ", html.Span("Intelligence", className="brand-x")], className="brand-t"),
+                html.Div(f"{total / 1e6:.1f} M drops below 30 % · Algeria · Mar 2023 - Mar 2024", className="brand-s"),
+            ]),
+            html.Div(className="kpis", children=[
+                kpi("k-n", "Drops started"), kpi("k-perday", "Per usable day"), kpi("k-outage", "Degraded time"),
+                kpi("k-dur", "Mean drop"), kpi("k-mob", "Moving / stationary"), kpi("k-cov", "Usable logging days"),
+                kpi("k-jump", "GPS jumps · usable days"),
+            ]),
+            html.Div(className="window-label", id="window-label"),
+        ]),
+        html.Div(className="bias-strip", children=[
+            html.Span("i", className="bias-i"), html.B("Only drops below 30 % are logged. "),
+            "Blank map = ", html.B("no fleet evidence"), " (unknown, never good coverage) · hatched grey = ",
+            html.B("no data in time"), " (missing file or logging outage) · rates are per usable logging day.",
+        ]),
+        # --- one control row: time navigation first
+        html.Div(className="controls", children=[
+            html.Div(className="ctl", children=[html.Label("Time window"), html.Div(className="timebox", children=[
+                html.Button("◀", id="step-prev", className="btn small step", title="Previous period of the same length"),
+                dcc.Dropdown(id="preset", options=WINDOW_PRESETS, value="all", clearable=False, searchable=False,
+                             maxHeight=330, className="preset-dd"),
+                html.Button("▶", id="step-next", className="btn small step", title="Next period of the same length"),
+                html.Button("⤢", id="zoom-out", className="btn small step", title="Zoom out: hour → day → week → month → whole history"),
+                html.Button("▶ Play", id="play", className="btn small play", title="Animate every linked view: week by week over the 13 months, "
+                                                                          "or hour by hour / day by day when the window is an hour or a day"),
+            ])]),
+            html.Div(className="ctl wide", children=[html.Label("Hour of day"), dcc.RangeSlider(id="hours", min=0, max=24, step=1, value=[0, 24],
+                                                                                                 marks={0: "0h", 6: "6h", 12: "12h", 18: "18h", 24: "24h"}, allow_direct_input=False)]),
+            html.Div(className="ctl", children=[html.Label("Day types"), dcc.Checklist(id="daytypes", inline=True, value=["workday", "weekend", "holiday_like"],
+                                                                                        options=[{"label": " Workdays", "value": "workday"}, {"label": " Fri-Sat", "value": "weekend"},
+                                                                                                 {"label": " Holiday-like", "value": "holiday_like"}])]),
+            html.Div(className="ctl", children=[html.Label("Drop type"), dcc.RadioItems(id="mob", inline=True, value="all",
+                                                                                         options=[{"label": " All", "value": "all"}, {"label": " Stationary", "value": "stationary"},
+                                                                                                  {"label": " Moving", "value": "mobile"}])]),
+            html.Button("🎬 Tour", id="tour-open", className="btn tour-btn", title="A guided 7-step demonstration. Keys: T tour (← → steps, Esc closes) · Space play/pause · ← → previous/next period · Z zoom out · R reset"),
+            html.Button("Reset", id="reset", className="btn"),
+        ]),
+        # guided tour: an in-flow bar under the controls - it pushes the page down, it never covers the evidence
+        html.Div(id="tour-box", className="tour", style={"display": "none"}, children=[
+            html.Div(id="tour-text", className="tour-body"),
+            html.Div(className="tour-nav", children=[
+                html.Button("◀ Back", id="tour-prev", className="btn small"),
+                html.Button("Next ▶", id="tour-next", className="btn small tour-next"),
+                html.Button("✕ Close", id="tour-close", className="btn small"),
+            ]),
+        ]),
+        # --- the map dominates; the history brush sits right under it, on the first screen
+        html.Div(className="main", children=[
+            html.Div(className="leftcol", children=[
+                html.Div(className="card map-card", children=[
+                    html.Div(className="map-toolbar", children=[
+                        dcc.Dropdown(id="view", options=MAP_VIEWS, value="bivariate", clearable=False, searchable=False, className="view-dd",
+                                     maxHeight=360),
+                        dcc.Dropdown(id="resmode", clearable=False, searchable=False, value="auto", className="res-dd",
+                                     options=[{"label": "Hex size: auto by zoom", "value": "auto"}] + [{"label": f"H3 r{r} (~{a})", "value": str(r)} for r, a in
+                                                                                                        [(4, "1,770 km2"), (5, "250 km2"), (6, "36 km2"), (7, "5 km2"), (8, "0.7 km2")]]),
+                        dcc.RadioItems(id="basemap", value="streets", inline=True, className="basemap",
+                                       options=[{"label": " Streets", "value": "streets"}, {"label": " Offline", "value": "none"}]),
+                        html.Button("Clear selection", id="clear", className="btn small"),
+                        html.Button("👁 Normal vision", id="cvd", className="btn small cvd-btn",
+                                    title="Preview the whole dashboard as seen with deuteranopia, protanopia or tritanopia "
+                                          "(Machado et al. 2009 simulation): the colour classes must stay distinct"),
+                    ]),
+                    # the viewport-relative height lives on a wrapper: a responsive dcc.Graph forces its own height to 100 %
+                    html.Div(className="map-graph", children=dcc.Graph(id="map", config={**GRAPH_CFG, "scrollZoom": True, "responsive": True},
+                                                                         style={"height": "100%"})),
+                    html.Div(id="map-caption", className="caption"),
+                ]),
+                html.Div(className="card hist-card", children=[
+                    html.Div(className="row-head", children=[
+                        html.H3("History · brush to set the window (every view follows)"),
+                        dcc.RadioItems(id="ov-metric", value="n", inline=True, className="seg",
+                                       options=[{"label": " Events", "value": "n"}, {"label": " Outage hours", "value": "outage_h"},
+                                                {"label": " Mean duration", "value": "dur"}, {"label": " Per active cell", "value": "per_cell"}]),
+                    ]),
+                    dcc.Graph(id="overview", config=GRAPH_CFG),
+                ]),
+            ]),
+            html.Div(className="card side", children=[
+                html.Div(id="legend", className="legend"),
+                dcc.Tabs(id="tabs", value="inspect", className="tabs", children=[
+                    dcc.Tab(label="Inspect", value="inspect", children=html.Div(id="inspector", className="tabbody")),
+                    dcc.Tab(label="Discover", value="discover", children=html.Div(className="tabbody", children=[
+                        dcc.RadioItems(id="disc-filter", options=DISC_FILTERS, value="all", inline=True, className="seg"),
+                        html.Div(id="discover-body"),
+                    ])),
+                    dcc.Tab(label="Compare", value="compare", children=html.Div(className="tabbody", children=[
+                        html.Label("Period B (A = the current window)"),
+                        dcc.Dropdown(id="bpreset", options=COMPARE_PRESETS, value="prev", clearable=False, searchable=False),
+                        html.Div(id="compare-body"),
+                    ])),
+                    dcc.Tab(label="AI", value="ai", children=html.Div(id="ai-body", className="tabbody")),
+                    dcc.Tab(label="Quality", value="dq", children=html.Div(id="dq-body", className="tabbody")),
+                    dcc.Tab(label="Method", value="method", children=html.Div(id="method-body", className="tabbody")),
+                ]),
+            ]),
+        ]),
+        html.Div(className="row2", children=[
+            html.Div(className="card", children=[
+                html.Div(className="row-head", children=[
+                    html.H3("Zoom · hours to single drops (split at hour & midnight)"),
+                    dcc.RadioItems(id="zoom-metric", value="outage", inline=True, className="seg",
+                                   options=[{"label": " Outage-min", "value": "outage"}, {"label": " Started", "value": "started"}, {"label": " Active", "value": "active"}]),
+                ]),
+                dcc.Loading(type="dot", delay_show=400, children=dcc.Graph(id="zoom", config=GRAPH_CFG)),
+            ]),
+            html.Div(className="card", children=[
+                html.Div(className="row-head", children=[
+                    html.H3("Daily rhythm"),
+                    dcc.RadioItems(id="rhythm-mode", value="window", inline=True, className="seg",
+                                   options=[{"label": " Window vs history", "value": "window"},
+                                            {"label": " By month (small multiples)", "value": "month"}]),
+                ]),
+                dcc.Graph(id="profile-hour", config=GRAPH_CFG),
+            ]),
+        ]),
+        html.Div(className="card", children=[
+            html.Div(className="row-head", children=[
+                html.H3("Calendar: every hour of the 13-month log (click a day to open it)"),
+                dcc.RadioItems(id="cal-metric", value="outage", inline=True, className="seg",
+                               options=[{"label": " Outage-min", "value": "outage"}, {"label": " Started", "value": "started"}]),
+            ]),
+            dcc.Graph(id="calendar", config=GRAPH_CFG),
+        ]),
+        html.Footer("HAICK 2026 · Spatio-Temporal GSM Visualization · H3 hexagons (Uber H3, Apache-2.0) · basemap (c) OpenStreetMap contributors (c) CARTO"),
+    ])
+    # colour-vision preview: Machado et al. (2009) simulation matrices as SVG filters (applied in linear RGB)
+    cvd = dcc.Markdown(CVD_SVG, dangerously_allow_html=True, className="cvd-defs")
+    return html.Div([page,
+                     cvd])
+
+
+CVD_SVG = """<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<filter id="cvd-deuteranopia"><feColorMatrix type="matrix" values="0.367322 0.860646 -0.227968 0 0 0.280085 0.672501 0.047413 0 0 -0.011820 0.042940 0.968881 0 0 0 0 0 1 0"/></filter>
+<filter id="cvd-protanopia"><feColorMatrix type="matrix" values="0.152286 1.052583 -0.204868 0 0 0.114503 0.786281 0.099216 0 0 -0.003882 -0.048116 1.051998 0 0 0 0 0 1 0"/></filter>
+<filter id="cvd-tritanopia"><feColorMatrix type="matrix" values="1.255528 -0.076749 -0.178779 0 0 -0.078411 0.930809 0.147602 0 0 0.004733 0.691367 0.303900 0 0 0 0 0 1 0"/></filter>
+</defs></svg>"""
+CVD_MODES = ["normal", "deuteranopia", "protanopia", "tritanopia"]

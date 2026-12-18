@@ -1,0 +1,22 @@
+{
+ "rows_in": 16113835,
+ "rows_out": 16112951,
+ "flags": {
+  "NO_START_GPS": 3403067,
+  "NO_GPS": 16557,
+  "OUT_OF_AREA": 12,
+  "GPS_JUMP": 38962,
+  "SPEED_SUSPECT": 2459,
+  "DUR_ZERO": 4075,
+  "DUR_GT_6H": 62,
+  "DUR_GT_24H": 51,
+  "TIME_INVALID": 110,
+  "FIXED_POINT": 520223
+ },
+ "mob": {
+  "0": 3442339,
+  "1": 3356096,
+  "2": 9314516
+ },
+ "duplicates_removed": 884
+}

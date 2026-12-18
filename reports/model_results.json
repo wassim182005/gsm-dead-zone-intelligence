@@ -1,0 +1,364 @@
+{
+ "anomaly": {
+  "summary": "Isolation Forest (150 trees) on 7 per-drop features (log duration, displacement, speed, signal value, hour of day, duration relative to the cell's usual). Trained on a 3 % random sample (381,281 drops), scored on all 12,709,554 drops with both positions; top 1 % flagged. Sanity check against the rule 'GPS jump > 200 km/h' (weak label): ROC-AUC 0.978 - partly by construction, since speed and displacement are inputs. Only 37 % of the 60 strongest anomalies are rule jumps: the model mainly adds drops the rules miss, e.g. far longer than usual for their place.",
+  "auc_vs_gps_jump_rule": 0.9784106308384937,
+  "threshold": 0.6209482224188697,
+  "top60_share_rule_jumps": 0.36666666666666664,
+  "seconds": 98.1
+ },
+ "hotspot": {
+  "origin": "30 Mar 2024",
+  "horizon": "Sun 31 Mar - Sat 06 Apr 2024",
+  "by_resolution": {
+   "r7": {
+    "cells_x_weeks": 60460,
+    "MAE": 5.0158542372057315,
+    "MAE_naive28": 5.822643070271423,
+    "Spearman": 0.7949443573530994,
+    "PI80_coverage": 0.8575752563678465,
+    "rise": {
+     "flagged": 220,
+     "weeks": 4,
+     "rose": 0.5818181818181818,
+     "rose_25": 0.45,
+     "base_n": 10732,
+     "base_rose": 0.32025717480432353,
+     "base_rose_25": 0.19521058516585912,
+     "median_actual_over_recent": 1.1327044025157234,
+     "by_week": [
+      {
+       "origin": "2024-03-02",
+       "flagged": 133,
+       "rose": 0.5864661654135338,
+       "base_rose": 0.36558734939759036
+      },
+      {
+       "origin": "2024-03-09",
+       "flagged": 39,
+       "rose": 0.5128205128205128,
+       "base_rose": 0.2966872952311613
+      },
+      {
+       "origin": "2024-03-16",
+       "flagged": 23,
+       "rose": 0.6956521739130435,
+       "base_rose": 0.3016924208977189
+      },
+      {
+       "origin": "2024-03-23",
+       "flagged": 25,
+       "rose": 0.56,
+       "base_rose": 0.3182688625047874
+      }
+     ]
+    }
+   },
+   "r6": {
+    "cells_x_weeks": 22339,
+    "MAE": 10.13198879387851,
+    "MAE_naive28": 12.607301132655186,
+    "Spearman": 0.8501465239296828,
+    "PI80_coverage": 0.8849097990062224,
+    "rise": {
+     "flagged": 201,
+     "weeks": 4,
+     "rose": 0.5870646766169154,
+     "rose_25": 0.48258706467661694,
+     "base_n": 5021,
+     "base_rose": 0.30013941445927106,
+     "base_rose_25": 0.19458275243975304,
+     "median_actual_over_recent": 1.2307692307692308,
+     "by_week": [
+      {
+       "origin": "2024-03-02",
+       "flagged": 112,
+       "rose": 0.5982142857142857,
+       "base_rose": 0.3650662251655629
+      },
+      {
+       "origin": "2024-03-09",
+       "flagged": 33,
+       "rose": 0.45454545454545453,
+       "base_rose": 0.2677595628415301
+      },
+      {
+       "origin": "2024-03-16",
+       "flagged": 25,
+       "rose": 0.68,
+       "base_rose": 0.26702786377708976
+      },
+      {
+       "origin": "2024-03-23",
+       "flagged": 31,
+       "rose": 0.6129032258064516,
+       "base_rose": 0.30483870967741933
+      }
+     ]
+    }
+   },
+   "r5": {
+    "cells_x_weeks": 6469,
+    "MAE": 25.188878138250562,
+    "MAE_naive28": 34.531689596905885,
+    "Spearman": 0.9071559265674597,
+    "PI80_coverage": 0.9078682949451229,
+    "rise": {
+     "flagged": 97,
+     "weeks": 4,
+     "rose": 0.5876288659793815,
+     "rose_25": 0.5051546391752577,
+     "base_n": 1816,
+     "base_rose": 0.2841409691629956,
+     "base_rose_25": 0.18777533039647576,
+     "median_actual_over_recent": 1.2647427854454203,
+     "by_week": [
+      {
+       "origin": "2024-03-02",
+       "flagged": 56,
+       "rose": 0.5714285714285714,
+       "base_rose": 0.3833718244803695
+      },
+      {
+       "origin": "2024-03-09",
+       "flagged": 21,
+       "rose": 0.5714285714285714,
+       "base_rose": 0.2558139534883721
+      },
+      {
+       "origin": "2024-03-16",
+       "flagged": 8,
+       "rose": 0.625,
+       "base_rose": 0.2404255319148936
+      },
+      {
+       "origin": "2024-03-23",
+       "flagged": 12,
+       "rose": 0.6666666666666666,
+       "base_rose": 0.2636363636363636
+      }
+     ]
+    }
+   }
+  },
+  "rise_rule": "forecast >= 1.25x the cell's recent level (28-day rate x 7) and >= 5 drops above it",
+  "summary": "Target: drops per H3 r7 cell (~5 km2) in the next 7 days. LightGBM (Poisson) on 19 leak-free features (recent rates, weekday/weekend rates, persistence, neighbourhood, horizon calendar). Train: 423,295 cell-weeks (origins to Jan 2024), calibration: Feb 2024 (early stopping + conformal), test: 4 unseen weeks of Mar 2024 incl. Ramadan (60,460 cell-weeks). Top features: calendar_naive, rate91, rate14, rate_expanding. 80 % interval: conformalised quantile regression; for forecasts >= 1,000 drops, where quantile trees run out of training examples, the hull of that interval and conformal residuals scaled by forecast^0.59. Test coverage by forecast size: <10 87 %, 10-100 78 %, 100-1000 79 %, >=1000 90 %.",
+  "table": [
+   {
+    "model": "Naive: last 7 days",
+    "MAE": "5.830",
+    "Spearman": "0.707",
+    "P@100": "0.903",
+    "PoissonDev": "11.811",
+    "PI80_coverage": "-"
+   },
+   {
+    "model": "Naive: 28-day rate x 7",
+    "MAE": "5.823",
+    "Spearman": "0.760",
+    "P@100": "0.912",
+    "PoissonDev": "3.958",
+    "PI80_coverage": "-"
+   },
+   {
+    "model": "LightGBM Poisson (+conformal 80 %)",
+    "MAE": "5.016",
+    "Spearman": "0.795",
+    "P@100": "0.913",
+    "PoissonDev": "3.260",
+    "PI80_coverage": "0.858"
+   }
+  ],
+  "columns": [
+   [
+    "model",
+    "model"
+   ],
+   [
+    "MAE",
+    "MAE"
+   ],
+   [
+    "Spearman",
+    "Spearman"
+   ],
+   [
+    "P@100",
+    "P@100"
+   ],
+   [
+    "PoissonDev",
+    "Poisson dev."
+   ],
+   [
+    "PI80_coverage",
+    "80 % PI cover"
+   ]
+  ],
+  "results": {
+   "Naive: last 7 days": {
+    "MAE": 5.830334186553955,
+    "RMSE": 21.693586349487305,
+    "PoissonDev": 11.811423301696777,
+    "Spearman": 0.707220859214905,
+    "P@100": 0.9025000000000001,
+    "P@500": 0.9075
+   },
+   "Naive: 28-day rate x 7": {
+    "MAE": 5.822643280029297,
+    "RMSE": 23.363420486450195,
+    "PoissonDev": 3.9576563835144043,
+    "Spearman": 0.7600783798505094,
+    "P@100": 0.9125,
+    "P@500": 0.915
+   },
+   "LightGBM Poisson (+conformal 80 %)": {
+    "MAE": 5.0158542372057315,
+    "RMSE": 21.55204137258346,
+    "PoissonDev": 3.260324699540933,
+    "Spearman": 0.7949443573530994,
+    "P@100": 0.9125000000000001,
+    "P@500": 0.9205,
+    "PI80_coverage": 0.8575752563678465,
+    "PI80_mean_width": 16.114226702159616
+   }
+  },
+  "conformal_Q": 0.0,
+  "best_iteration": 393,
+  "interval": {
+   "method": "CQR; for big or non-bracketing cells the hull of CQR and a scaled split-conformal interval (calibrated on large cells)",
+   "big_forecast": 1000.0,
+   "n_cal_scaled": 679,
+   "variance_power": 1.176,
+   "scaled_q10": -2.451,
+   "scaled_q90": 2.837,
+   "test_coverage_by_forecast_size": {
+    "<10": 0.872,
+    "10-100": 0.785,
+    "100-1000": 0.786,
+    ">=1000": 0.9
+   },
+   "test_share_scaled": 0.0211,
+   "final_cells_scaled": 488,
+   "final_cells": 14400
+  },
+  "n_train": 423295,
+  "n_cal": 60445,
+  "n_test": 60460,
+  "n_origins": 38,
+  "feature_importance_gain": {
+   "calendar_naive": 411342831.96817017,
+   "rate91": 43567590.24243832,
+   "rate14": 26853797.87221527,
+   "rate_expanding": 9869077.736505508,
+   "rate28": 6088866.240610123,
+   "share_national_bp": 4442949.864587784
+  },
+  "seconds": 127.4
+ },
+ "national": {
+  "summary": "Daily national drops are driven by fleet activity, so the forecast is a same-weekday median of the last 3 usable weeks with a public-holiday factor (official calendar) learned at each origin from past holidays only. 80 % / 50 % intervals = empirical quantiles of the out-of-sample error ratio at each horizon (rolling origin, May 2023-Mar 2024). Backtest (all horizons 1-7 days): 80 % interval fitted on 2023 errors covers 76 % of unseen 2024 days.",
+  "table": [
+   {
+    "model": "seasonal_naive",
+    "MAE": "3,697",
+    "MAPE": "27.9%",
+    "n": "1799"
+   },
+   {
+    "model": "median3",
+    "MAE": "4,134",
+    "MAPE": "28.3%",
+    "n": "1799"
+   },
+   {
+    "model": "median3_holiday",
+    "MAE": "2,868",
+    "MAPE": "11.3%",
+    "n": "1799"
+   }
+  ],
+  "columns": [
+   [
+    "model",
+    "model"
+   ],
+   [
+    "MAE",
+    "MAE"
+   ],
+   [
+    "MAPE",
+    "MAPE"
+   ],
+   [
+    "n",
+    "n forecasts"
+   ]
+  ],
+  "pi80_coverage_2024_by_horizon": {
+   "1": 0.7555555555555555,
+   "2": 0.7555555555555555,
+   "3": 0.7555555555555555,
+   "4": 0.7555555555555555,
+   "5": 0.7555555555555555,
+   "6": 0.7555555555555555,
+   "7": 0.7555555555555555
+  },
+  "horizon": "Sun 31 Mar - Sat 06 Apr 2024",
+  "holidays": [
+   {
+    "day": "2023-04-21",
+    "ratio": 0.9462
+   },
+   {
+    "day": "2023-04-22",
+    "ratio": 0.2613
+   },
+   {
+    "day": "2023-05-01",
+    "ratio": 0.1841
+   },
+   {
+    "day": "2023-06-28",
+    "ratio": 0.0614
+   },
+   {
+    "day": "2023-06-29",
+    "ratio": 0.0679
+   },
+   {
+    "day": "2023-07-05",
+    "ratio": 0.1854
+   },
+   {
+    "day": "2023-07-19",
+    "ratio": 0.1899
+   },
+   {
+    "day": "2023-07-28",
+    "ratio": 0.7241
+   },
+   {
+    "day": "2023-09-28",
+    "ratio": 0.164
+   },
+   {
+    "day": "2024-01-01",
+    "ratio": 0.1333
+   },
+   {
+    "day": "2024-01-12",
+    "ratio": 0.9551
+   }
+  ],
+  "holiday_factor": 0.1854,
+  "horizon_holidays": []
+ },
+ "incidents": {
+  "summary": "Robust regression of log(daily drops) on log(fleet footprint = active r7 cells) + weekday; days with |robust z| > 3 are flagged (16 days). 8 have far fewer drops than the footprint predicts - public holidays, found without being given the calendar. 8 have more (8 of them Fridays, e.g. in Ramadan): weekend activity the simple model does not capture, so they are a screening aid for the Compare tab, not proof of a network incident.",
+  "n": 16,
+  "n_fewer": 8,
+  "n_more": 8,
+  "n_more_fridays": 8
+ }
+}

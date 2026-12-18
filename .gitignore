@@ -1,0 +1,19 @@
+# --- Confidential competition data: NEVER commit (HAICK 2026 rule "Dataset Confidentiality") ---
+Rapports Signal GSM/
+data/
+*.csv
+*.parquet
+*.zip
+
+# --- environments, caches, local logs ---
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+reports/*.log
+RESUME_STATE.json
+
+# Kaggle Writeup draft (pasted into the Kaggle form by hand; not part of the public repo)
+docs/kaggle_writeup.md
+reports/_card_run1.json
