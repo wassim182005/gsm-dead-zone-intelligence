@@ -1136,6 +1136,13 @@ def warm_up() -> None:
         except Exception as e:  # noqa: BLE001 - a warm-up failure must never stop the server; the callback will report it
             print(f"warm-up: {build.__name__} failed: {e!r}")
     STORE.zones(STORE.full_window())
+    try:                                             # the demo's case: its forensics and its r7 drill-down
+        f = finding_record(1)
+        if f:
+            STORE.case_evidence(h3.str_to_int(f["cell_s"]), int(f["res"]), date.fromisoformat(f["prev"]))
+            panels.drill_info(STORE, f)
+    except Exception as e:  # noqa: BLE001
+        print(f"warm-up: case #1 failed: {e!r}")
     print(f"warm-up done in {_t.time() - t:.1f} s")
 
 

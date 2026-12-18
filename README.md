@@ -20,9 +20,10 @@ and of **how much we actually know** about each place and hour.
     moved +0.3 %.
   - Each finding shows a sparkline of its weekly share, so a spike and a lasting change look different
     at a glance.
-  - **One click** opens the change map, flies there and shows a case card: what changed, how
-    unusual it is, what happened next and how far to trust it. From there one can go down to the
-    single drops.
+  - **One click** opens the change map at the resolution the change was tested at, flies there and
+    shows a case card: what changed, how unusual it is, where exactly (down to the r7 cell that carries
+    it), what happened next, how far to trust it, and what the forecast and its track record suggest
+    doing. From there one can go down to the single drops.
 - **Where to act first.** Ranked dead-zone *zones* with a recent trend and a rank check (does the
   ranking survive removing doubtful GPS data?).
 - **Bivariate hexagon map.** H3 hexagons show *how often* drops happen (blue) and *how long* they last
@@ -41,7 +42,8 @@ and of **how much we actually know** about each place and hour.
   - **Evidence map.** Each cell is labelled by what we observed there: drop start, recovery, or only
     passed through.
   - **Persistence + confidence map.** VSUP palettes fade cells that have too few observations.
-  - **Uncertainty.** Every number carries a Poisson / Jeffreys interval.
+  - **Uncertainty.** Every cell rate and persistence carries a Garwood (Poisson) / Jeffreys interval,
+    and every forecast its 80 % interval and its own test-week record.
   - **GPS anomalies.** Speed > 200 km/h, out-of-country points, sessions never closed and frozen
     coordinates are flagged, not hidden.
   - **A measurement artefact, found.** 97 % of the year's GPS jumps fall in 17–24 Dec 2023, from the
@@ -54,7 +56,7 @@ and of **how much we actually know** about each place and hour.
   - a duration histogram.
   
   The dashboard also has stationary/moving, hour and day-type filters, and a two-period comparison
-  with an FDR-controlled change map. The comparison ranks the places that moved most (excess drops),
+  with a change map tested cell by cell (binomial, BH-FDR; nominal q-values). The comparison ranks the places that moved most (excess drops),
   each one click from the map.
 - **AI layer (bonus).**
   - LightGBM next-7-day hotspot forecast with calibrated 80 % intervals (quantile models, widened by a
