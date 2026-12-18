@@ -214,7 +214,7 @@ def _lines(part: pl.DataFrame) -> tuple[list, list]:
 
 def _add_segments(fig: go.Figure, segs: pl.DataFrame, jumps: pl.DataFrame | None = None, seg: dict | None = None) -> None:
     """Start->end segment of every drop in the selected cell; each start point is hoverable and click-to-isolate."""
-    dim = 0.22 if seg else 1.0
+    dim = 0.14 if seg else 1.0          # an isolated drop: everything else steps far back
     mob = segs.filter((pl.col("mob") == 2) & pl.col("slat").is_not_null() & pl.col("elat").is_not_null())
     for label, lo, hi, width, color in [("moving drop < 2 min", 0, 120, 1.5, "#b9abf3"),
                                         ("moving drop 2-10 min", 120, 600, 2.2, "#8a74ea"),
@@ -315,6 +315,37 @@ def overview_figure(days: pl.DataFrame, metric: str, ramadan: list, incidents: p
                            font=dict(size=11), bgcolor="#f0f0f0", activecolor="#cce3fd", x=0, y=1.08),
         type="date",
     )
+    return fig
+
+
+def ribbon_figure(days: pl.DataFrame, start: datetime, end: datetime) -> go.Figure:
+    """The whole 13-month log on the first screen, under the map: one bar per day, the window in ink, no-data days
+    hatched. Click a day to open it, drag across to pick a period (every view follows)."""
+    d = days.select("day", "n", "day_type", "logging")
+    d0 = pl.lit(start.date())
+    inside = (pl.col("day") >= d0) & (pl.col("day") < pl.lit((end - timedelta(microseconds=1)).date() + timedelta(days=1)))
+    ok = d.filter(pl.col("day_type") != "no_data").with_columns(inside.alias("in"))
+    ymax = float(ok["n"].max() or 1)
+    fig = go.Figure()
+    for flag, color, name in ((False, "#c5ccd4", "day outside the window"), (True, P.INK, "day in the window")):
+        part = ok.filter(pl.col("in") == flag)
+        if part.height:
+            fig.add_trace(go.Bar(x=part["day"], y=part["n"], marker=dict(color=color, line=dict(width=0)), name=name,
+                                 hovertemplate="%{x|%a %d %b %Y}: %{y:,.0f} drops<br><i>click: open this day · drag: pick a period</i><extra></extra>"))
+    nd = d.filter(pl.col("day_type") == "no_data")
+    if nd.height:
+        fig.add_trace(go.Bar(x=nd["day"], y=[ymax] * nd.height, name="no data",
+                             marker=dict(color="rgba(0,0,0,0)", line=dict(width=0),
+                                         pattern=dict(shape="/", fgcolor=P.NODATA, bgcolor="rgba(0,0,0,0)", size=5, solidity=0.4)),
+                             customdata=nd["logging"], hovertemplate="%{x|%a %d %b %Y}: <b>NO DATA</b> (%{customdata}), not zero drops<extra></extra>"))
+    fig.add_vrect(x0=start, x1=end, fillcolor=P.BLUE, opacity=0.13, line=dict(width=1.5, color=P.BLUE), layer="below")
+    fig.update_layout(height=46, margin=dict(l=4, r=4, t=2, b=14), barmode="overlay", bargap=0.08, showlegend=False,
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", dragmode="select", selectdirection="h",
+                      hoverlabel=dict(font=dict(family=P.FONT, size=12)), font=dict(family=P.FONT, size=9, color=P.INK_2))
+    fig.update_xaxes(type="date", showgrid=False, tickformat="%b %y", dtick="M1", ticklabelmode="period", ticks="",
+                     tickfont=dict(size=9, color=P.INK_2), fixedrange=True, linecolor=P.AXIS,
+                     range=[days["day"].min() - timedelta(days=0.6), days["day"].max() + timedelta(days=0.6)])
+    fig.update_yaxes(visible=False, fixedrange=True, range=[0, ymax * 1.04])
     return fig
 
 

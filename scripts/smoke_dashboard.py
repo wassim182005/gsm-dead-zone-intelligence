@@ -412,8 +412,15 @@ def _regressions():
            f"hour KPI: {k['k-perday-label.children']} / {k['k-perday-sub.children']}")
     notes.append("1 h: " + k["k-perday-sub.children"])
     # 3. an isolated drop is cleared when the window changes
-    cl = call("seg.data", {**S, "window.data": WIN["ramadan23"]}, ("window.data",), "clear isolated drop")
+    picked = f"{FULL['start']}|{FULL['end']}|[0, 24]|['holiday_like', 'weekday', 'workday']|all"   # not S's day types: stale
+    same = f"{FULL['start']}|{FULL['end']}|[0, 24]|['holiday_like', 'weekend', 'workday']|all"     # = seg_ctx(S, whole history)
+    cl = call("seg.data", {**S, "window.data": WIN["ramadan23"], "seg.data": {"start": "x", "ctx": same}}, ("window.data",), "clear isolated drop")
     expect(cl.get("seg.data", "x") is None, "isolated drop survives a window change")
+    cl2 = call("seg.data", {**S, "window.data": FULL, "seg.data": {"start": "x", "ctx": picked}}, ("daytypes.value",), "clear on filter change")
+    expect(cl2.get("seg.data", "x") is None, "isolated drop survives a filter change")
+    # ... but the same window and filters re-sent (each tour step resets them) keep the drop the step has just isolated
+    kept = call("seg.data", {**S, "window.data": FULL, "seg.data": {"start": "x", "ctx": same}}, ("hours.value",), "keep isolated drop")
+    expect(kept.get("seg.data", "x") == "x", f"isolated drop wiped by an unchanged state: {kept}")
     # 4. the hourly rhythm follows the drop-type filter
     pa = call("profile-hour.figure", {**S, "mob.value": "all"}, ("mob.value",), "rhythm all")["profile-hour.figure"]
     ps = call("profile-hour.figure", {**S, "mob.value": "stationary"}, ("mob.value",), "rhythm stationary")["profile-hour.figure"]
@@ -556,12 +563,42 @@ def _tour():
         expect(r.get("hours.value") == [0, 24] and r.get("mob.value") == "all" and len(r.get("daytypes.value") or []) == 3
                and r.get("resmode.value") == "auto", f"tour step {k + 1} kept the user's filters: {[r.get(x) for x in ('hours.value', 'mob.value', 'daytypes.value', 'resmode.value')]}")
         seen.append(r.get("view.value") or "-")
+        # stepping BACK must land on the step's own state: every step sets every output (no carry-over from the previous one)
+        unset = [o for o in ("window.data", "view.value", "bpreset.value", "selected.data", "tabs.value", "finding.data",
+                             "bivsel.data", "seg.data", "player.disabled") if o not in r]
+        expect(not unset, f"tour step {k + 1} leaves {unset} to whatever the previous step set")
+        expect("mapstate.data" in r or r.get("fitmap.data"), f"tour step {k + 1} sets no map position")
         if k == 3:
-            expect(r.get("seg.data") and r["seg.data"].get("start"), "tour step 4 should isolate a drop")
+            sg = r.get("seg.data") or {}
+            expect(sg.get("start") and sg.get("ctx"), "tour step 4 should isolate a drop (with its window)")
+            w4 = r["window.data"]
+            expect(sg.get("ctx", "").startswith(f"{w4['start']}|{w4['end']}|"), f"tour step 4 drop picked under another window: {sg.get('ctx')}")
+            kept = call("seg.data", {**S, "window.data": w4, "seg.data": sg}, ("hours.value",), "tour drop survives its filter reset")
+            expect(kept.get("seg.data", "x") == "x", "tour step 4: the filter reset wipes the isolated drop")
     nxt = call("tour.data", {**S, "tour-next.n_clicks": 1, "tour.data": 6}, ("tour-next.n_clicks",), "tour end").get("tour.data", "x")
     expect(nxt is None, "tour should close after the last step")
     expect(seen[5] == "evidence", f"tour step 6 should show the Evidence view: {seen}")
-    return "7 steps · filters reset at every step · views " + " → ".join(seen)
+    return "7 steps · every output set at every step (back = forward) · filters reset · step 4 drop kept · views " + " → ".join(seen)
+
+
+def _ribbon():
+    rb = call("ribbon.figure", {**S, "window.data": WIN["ramadan23"]}, ("window.data",), "history ribbon")["ribbon.figure"]
+    names = [t.get("name") for t in rb["data"]]
+    expect("day in the window" in names and "no data" in names, f"ribbon traces: {names}")
+    n_in = sum(len(t["x"]) for t in rb["data"] if t.get("name") == "day in the window")
+    expect(25 <= n_in <= 31, f"Ramadan 2023 window should ink ~29 days, got {n_in}")
+    w1 = call("window.data", {**S, "ribbon.clickData": {"points": [{"x": "2023-06-01"}]}}, ("ribbon.clickData",), "ribbon click")["window.data"]
+    expect(w1["start"].startswith("2023-06-01") and w1["end"].startswith("2023-06-02"), f"ribbon click -> {w1}")
+    w2 = call("window.data", {**S, "ribbon.selectedData": {"range": {"x": ["2023-07-10 05:00", "2023-08-13 19:00"]}}},
+              ("ribbon.selectedData",), "ribbon drag")["window.data"]
+    expect(w2["start"].startswith("2023-07-10") and w2["end"].startswith("2023-08-14"), f"ribbon drag -> {w2}")
+    pl_ = call("player.disabled", {**S, "player.disabled": False, "ribbon.clickData": {"points": [{"x": "2023-06-01"}]}},
+               ("ribbon.clickData",), "ribbon pauses")
+    expect(pl_.get("player.disabled") is True, "a ribbon click should pause playback")
+    return f"Ramadan 2023 inked ({n_in} days) · click → 1 day · drag → {w2['start'][:10]} .. {w2['end'][:10]} · pauses playback"
+
+
+check("history ribbon on the first screen", _ribbon)
 
 
 check("guided demo tour", _tour)

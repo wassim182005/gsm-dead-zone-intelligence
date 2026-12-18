@@ -172,8 +172,10 @@ def next_week(wd: dict) -> tuple[datetime, datetime]:
 @app.callback(Output("player", "disabled"), Output("play", "children"),
               Input("play", "n_clicks"), Input("preset", "value"), Input("reset", "n_clicks"), Input("calendar", "clickData"),
               Input("overview", "relayoutData"), Input("step-prev", "n_clicks"), Input("step-next", "n_clicks"), Input("zoom-out", "n_clicks"),
-              State("player", "disabled"), prevent_initial_call=True)
-def player_ctl(_n, preset, _r, _c, _rl, _sp, _sn, _zo, disabled):
+              Input("ribbon", "clickData"), Input("ribbon", "selectedData"), State("player", "disabled"), prevent_initial_call=True)
+def player_ctl(_n, preset, _r, _c, _rl, _sp, _sn, _zo, rb_click, rb_sel, disabled):
+    if ctx.triggered_id == "ribbon" and not (rb_click or rb_sel):
+        return no_update, no_update                     # the ribbon was only re-drawn
     if ctx.triggered_id == "preset" and preset == "custom":
         return no_update, no_update                     # the menu only mirrors the window: not a user choice
     if ctx.triggered_id == "play" and disabled:
@@ -184,9 +186,24 @@ def player_ctl(_n, preset, _r, _c, _rl, _sp, _sn, _zo, disabled):
 @app.callback(Output("window", "data"),
               Input("overview", "relayoutData"), Input("preset", "value"), Input("reset", "n_clicks"), Input("calendar", "clickData"),
               Input("player", "n_intervals"), Input("step-prev", "n_clicks"), Input("step-next", "n_clicks"), Input("zoom-out", "n_clicks"),
-              State("window", "data"), prevent_initial_call=True)
-def set_window(relayout, preset, _reset, cal, _tick, _sp, _sn, _zo, wd):
+              Input("ribbon", "clickData"), Input("ribbon", "selectedData"), State("window", "data"), prevent_initial_call=True)
+def set_window(relayout, preset, _reset, cal, _tick, _sp, _sn, _zo, rb_click, rb_sel, wd):
     trig = ctx.triggered_id
+    prop = ctx.triggered[0]["prop_id"] if ctx.triggered else ""
+    if trig == "ribbon":                               # first-screen history ribbon: a day (click) or a period (drag)
+        if prop.endswith("selectedData"):
+            xs = ((rb_sel or {}).get("range") or {}).get("x")
+            if not xs:
+                return no_update
+            s = datetime.combine(parse_ts(xs[0]).date(), time())
+            e = datetime.combine(parse_ts(xs[1]).date(), time()) + timedelta(days=1)
+        else:
+            if not rb_click or not rb_click.get("points"):
+                return no_update
+            s = datetime.combine(parse_ts(rb_click["points"][0]["x"]).date(), time())
+            e = s + timedelta(days=1)
+        s, e = max(s, STORE.t0), min(e, STORE.t1)
+        return no_update if e <= s else {"start": s.isoformat(), "end": e.isoformat()}
     if trig == "reset":
         s, e = STORE.t0, STORE.t1
     elif trig in ("step-prev", "step-next"):           # same length, one step back or forward
@@ -378,21 +395,32 @@ def model_frame(name: str, value_col: str, res: int, w: Window) -> pl.DataFrame 
 
 @app.callback(Output("bivsel", "data"), Input({"type": "biv", "index": ALL}, "n_clicks"), Input("view", "value"),
               Input("reset", "n_clicks"), State("bivsel", "data"), prevent_initial_call=True)
-def biv_isolate(clicks, _view, _reset, cur):
+def biv_isolate(clicks, view, _reset, cur):
     """Legend click: isolate one bivariate class; the same square again, another view or Reset shows everything."""
     trig = ctx.triggered_id
-    if trig in ("view", "reset"):
+    if trig == "reset" or (trig == "view" and view != "bivariate"):
         return None
+    if trig == "view":                         # the bivariate view re-sent (tour step): keep the class it isolates
+        return no_update
     if not isinstance(trig, dict) or not ctx.triggered or not ctx.triggered[0].get("value"):
         return no_update                       # the legend was only re-drawn
     k = int(trig["index"])
     return None if cur == k else k
 
 
+def seg_ctx(wd, hours, daytypes, mob) -> str:
+    """The window + filters an isolated drop was picked under (a drop belongs to that state only)."""
+    wd = wd or {}
+    return f"{wd.get('start')}|{wd.get('end')}|{list(hours or [])}|{sorted(daytypes or [])}|{mob}"
+
+
 @app.callback(Output("seg", "data", allow_duplicate=True), Input("window", "data"), Input("hours", "value"),
-              Input("daytypes", "value"), Input("mob", "value"), prevent_initial_call=True)
-def clear_seg(*_):
-    """An isolated drop belongs to one window: drop it as soon as the window or a filter changes."""
+              Input("daytypes", "value"), Input("mob", "value"), State("seg", "data"), prevent_initial_call=True)
+def clear_seg(wd, hours, daytypes, mob, seg):
+    """An isolated drop belongs to one window: drop it as soon as the window or a filter really changes. A callback that
+    re-sends the same values (the tour resets every filter at each step) must not wipe the drop it has just isolated."""
+    if not seg or seg.get("ctx") == seg_ctx(wd, hours, daytypes, mob):
+        return no_update
     return None
 
 
@@ -555,14 +583,15 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
 
 
 @app.callback(Output("selected", "data"), Output("tabs", "value"), Output("seg", "data"),
-              Input("map", "clickData"), Input("clear", "n_clicks"), Input("reset", "n_clicks"), prevent_initial_call=True)
-def select_cell(click, _c, _r):
+              Input("map", "clickData"), Input("clear", "n_clicks"), Input("reset", "n_clicks"),
+              State("window", "data"), State("hours", "value"), State("daytypes", "value"), State("mob", "value"), prevent_initial_call=True)
+def select_cell(click, _c, _r, wd, hours, daytypes, mob):
     if ctx.triggered_id in ("clear", "reset") or not click:
         return None, no_update, None
     pt = click["points"][0]
     cd = pt.get("customdata")
     if isinstance(cd, list) and cd and cd[0] == "seg":          # a drop's start point: isolate that drop
-        return no_update, "inspect", dict(zip(F.SEG_KEYS, cd))
+        return no_update, "inspect", {**dict(zip(F.SEG_KEYS, cd)), "ctx": seg_ctx(wd, hours, daytypes, mob)}
     if isinstance(cd, list) and len(cd) > 1 and cd[0] == "rise":   # a ring of the 'expected to rise' overlay: open that r7 cell
         return {"cell": cd[1], "res": 7}, "inspect", None
     loc = pt.get("location")
@@ -713,9 +742,9 @@ TOUR = [
      "544 of unknown mobility. That fits an area-wide degradation better than a parked fleet, though drops alone cannot prove a "
      "network cause. It survives removing inferred and flagged drops (745 → 2,449)."),
     ("Down to a single drop",
-     "Every drop is a start → end segment. The longest one of that week is isolated: when the signal was lost and where it came "
-     "back. Red lines are GPS jumps: the drop still counts in national totals, but its positions are never used - no hexagon, "
-     "no zone, no moving/stationary class."),
+     "Every drop is a start → end segment. On the case's peak day, its longest plausible drop is isolated in black: the dot is "
+     "where the signal was lost, the ring where it came back; the other drops of the cell stay faded behind it. Click any start "
+     "point to isolate another one."),
     ("Hotspots over 13 months",
      "Persistent hotspots in black, emerging in orange, fading in blue: monthly hot status plus a Mann-Kendall trend on each "
      "cell's share of national drops."),
@@ -725,8 +754,8 @@ TOUR = [
      "on a measurement artefact: 97 % of the year's GPS jumps fall in 8 days after the collector restarted in December. They are "
      "counted, but never mapped."),
     ("A forecast you can audit",
-     "The next-week hotspot forecast was tested on unseen March 2024 weeks: 85 % of cells fell inside their 80 % interval and "
-     "the error beats the naive baseline. Grey = inside, red/blue = above/below. 'AI: forecast' shows the coming week and rings "
+     "The next-week hotspot forecast was tested on four held-out March 2024 weeks: 86 % of cell-weeks fell inside their 80 % "
+     "interval and the error is 14 % below the better naive baseline. The map shows the week of 10 March. Grey = inside, red/blue = above/below. 'AI: forecast' shows the coming week and rings "
      "the 33 cells expected to rise."),
 ]
 
@@ -750,6 +779,24 @@ def _tour_seg(cell_s: str, res: int, w: Window) -> dict | None:
     return dict(zip(F.SEG_KEYS, F.seg_records(mv.head(1))[0])) if mv.height else None
 
 
+def _tour_single(f: dict, fly: int) -> tuple[dict, dict, dict | None, str]:
+    """Tour step 4: the case's peak day, its longest plausible drop isolated, the map framed on that one segment."""
+    prev = datetime.fromisoformat(f["prev"]).date()
+    ce = STORE.case_evidence(h3.str_to_int(f["cell_s"]), int(f["res"]), prev)
+    d = datetime.combine(ce.get("peak_day") or datetime.fromisoformat(f["week"]).date(), time())
+    win = {"start": d.isoformat(), "end": (d + timedelta(days=1)).isoformat()}
+    seg = _tour_seg(f["cell_s"], int(f["res"]), window_of(win, (0, 24), DAY_TYPES, "all"))
+    if not seg:
+        return win, {"center": {"lat": f["lat"], "lon": f["lon"]}, "zoom": 10.2, "fly": fly}, None, ""
+    seg["ctx"] = seg_ctx(win, [0, 24], list(DAY_TYPES), "all")
+    lat, lon = (seg["slat"] + seg["elat"]) / 2, (seg["slon"] + seg["elon"]) / 2
+    ext = max(abs(seg["elon"] - seg["slon"]), abs(seg["elat"] - seg["slat"]) * 1.25) + 0.01
+    zoom = float(min(13.0, max(9.0, math.log2(360 * MAP_W_PX / (512 * ext * 2.6)))))
+    note = (f" Here: {seg['start'][:15]}, the signal was lost at {seg['start'][16:21]} and came back {seg['dist_km']:.1f} km "
+            f"further, {seg['dur_min']:.1f} min later - one of the day's {ce.get('peak_n', 0):,} drops in this cell.")
+    return win, {"center": {"lat": lat, "lon": lon}, "zoom": zoom, "fly": fly}, seg, note
+
+
 @app.callback(Output("window", "data", allow_duplicate=True), Output("view", "value", allow_duplicate=True),
               Output("bpreset", "value", allow_duplicate=True), Output("mapstate", "data", allow_duplicate=True),
               Output("selected", "data", allow_duplicate=True), Output("tabs", "value", allow_duplicate=True),
@@ -768,33 +815,33 @@ def tour_apply(step, ms, fit):
     neutral = ([0, 24], list(DAY_TYPES), "all", "auto")
     fly = (ms or {}).get("fly", 0) + 1
     title, text = TOUR[step]
-    box = [html.Div(f"Guided tour · {step + 1} / {len(TOUR)}", className="tour-k"), html.Div(title, className="tour-t"), html.P(text)]
     full = {"start": STORE.t0.isoformat(), "end": STORE.t1.isoformat()}
-    nat = {"zoom": 4.6, "center": DEFAULT_CENTER, "fly": fly}
-    out = [keep] * 10
-    if step == 0:                                    # national view re-fitted to the real map size (client side)
-        out = [full, "bivariate", keep, keep, None, "inspect", None, None, None, True]
-    elif step == 1:
-        out = [keep, keep, keep, keep, None, keep, None, 8, None, True]
-    elif step in (2, 3):
+    refit = keep                                     # national view: re-fitted to the real map size (client side)
+    # every step sets EVERY output (window, view, period B, map, selection, tab, case, legend class, drop, player):
+    # stepping backwards must land on exactly the state the step describes, whatever the previous step left behind
+    if step in (0, 1):
+        out = [full, "bivariate", "prev", keep, None, "inspect", None, None if step == 0 else 8, None, True]
+        refit = (fit or 0) + 1
+    elif step == 2:
         f = finding_record(1)
         week = datetime.fromisoformat(f["week"])
         win = {"start": week.isoformat(), "end": (week + timedelta(days=7)).isoformat()}
-        if step == 2:
-            ms2 = {"center": {"lat": f["lat"], "lon": f["lon"]}, "zoom": FLY_ZOOM.get(int(f["res"]), 8.0), "fly": fly}
-            out = [win, "change", "prev", ms2, {"cell": f["cell_s"], "res": int(f["res"])}, "inspect", f, None, None, True]
-        else:
-            seg = _tour_seg(f["cell_s"], int(f["res"]), window_of(win, (0, 24), DAY_TYPES, "all"))
-            ms2 = {"center": {"lat": f["lat"], "lon": f["lon"]}, "zoom": 10.2, "fly": fly}
-            out = [keep, "bivariate", keep, ms2, {"cell": f["cell_s"], "res": int(f["res"])}, "inspect", f, None, seg, True]
+        ms2 = {"center": {"lat": f["lat"], "lon": f["lon"]}, "zoom": FLY_ZOOM.get(int(f["res"]), 8.0), "fly": fly}
+        out = [win, "change", "prev", ms2, {"cell": f["cell_s"], "res": int(f["res"])}, "inspect", f, None, None, True]
+    elif step == 3:
+        f = finding_record(1)
+        win, ms2, seg, note = _tour_single(f, fly)
+        text += note
+        out = [win, "bivariate", "prev", ms2, {"cell": f["cell_s"], "res": int(f["res"])}, "inspect", f, None, seg, True]
     elif step == 4:
-        out = [full, "trajectory", keep, {"zoom": 7.3, "center": {"lat": 36.3, "lon": 3.6}, "fly": fly}, None, "inspect", None, None, None, True]
+        out = [full, "trajectory", "prev", {"zoom": 7.3, "center": {"lat": 36.3, "lon": 3.6}, "fly": fly}, None, "inspect", None, None, None, True]
     elif step == 5:
-        out = [full, "evidence", keep, {"zoom": 9.2, "center": {"lat": 36.72, "lon": 3.08}, "fly": fly}, None, "dq", None, None, None, True]   # street scale: classes separate
-    elif step == 6:
+        out = [full, "evidence", "prev", {"zoom": 9.2, "center": {"lat": 36.72, "lon": 3.08}, "fly": fly}, None, "dq", None, None, None, True]   # street scale: classes separate
+    else:
         bt = {"start": "2024-03-10T00:00:00", "end": "2024-03-17T00:00:00"}
-        out = [bt, "backtest", keep, {"zoom": 8.4, "center": {"lat": 36.55, "lon": 3.2}, "fly": fly}, None, "ai", None, None, None, True]
-    return tuple(out) + (box, {"display": "flex"}, (fit or 0) + 1 if step == 0 else keep) + neutral
+        out = [bt, "backtest", "prev", {"zoom": 8.4, "center": {"lat": 36.55, "lon": 3.2}, "fly": fly}, None, "ai", None, None, None, True]
+    box = [html.Div(f"Guided tour · {step + 1} / {len(TOUR)}", className="tour-k"), html.Div(title, className="tour-t"), html.P(text)]
+    return tuple(out) + (box, {"display": "flex"}, refit) + neutral
 
 
 # ============================================================================ discover -> investigate
@@ -878,6 +925,11 @@ def investigate(go_clicks, child_clicks, cell_clicks, ms):
 
 
 # ============================================================================ time views
+@app.callback(Output("ribbon", "figure"), Input("window", "data"))
+def ribbon(wd):
+    return F.ribbon_figure(STORE.days, parse_ts(wd["start"]), parse_ts(wd["end"]))
+
+
 @app.callback(Output("overview", "figure"), Input("ov-metric", "value"), Input("window", "data"))
 def overview(metric, wd):
     if ctx.triggered_id == "window":

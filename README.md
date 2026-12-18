@@ -31,6 +31,8 @@ and of **how much we actually know** about each place and hour.
 - **History.** ▶ Play animates the year week by week on a fixed colour scale. A *hotspot
   trajectory* view classifies every hotspot as persistent, emerging, fading or recurring.
   ◀ ▶ step and ⤢ zoom out move from a year to a single hour.
+- **History ribbon on the first screen.** Under the map, one bar per day of the 13-month log: the
+  window in ink, missing days hatched. Click a day to open it, drag across to pick a period.
 - **Linked timelines.** A full-history overview with a brush drives an hourly zoom, which becomes a
   per-event Gantt chart for windows of 12 h or less. An hour × weekday rhythm view and a calendar are
   linked to the same window. Every chart shows logging gaps as hatched "no data", never as zero.
@@ -65,10 +67,13 @@ and of **how much we actually know** about each place and hour.
   - Isolation-Forest anomaly map.
   - Unusual days flagged by a robust regression of drops on fleet activity.
   
-  Every model is backtested against simple baselines on unseen weeks (numbers in the **AI** tab and
-  in [REPORT.md](REPORT.md) §4). A **backtest map** shows each cell of an unseen March 2024 week
-  against its forecast interval.
-- **🎬 Guided tour.** Seven steps reproduce the five-minute demonstration. Each step resets every filter, so the tour is consistent whatever was set before.
+  Both forecasts are backtested against simple baselines on data they were not fitted on: the
+  hotspot forecast on four held-out March 2024 weeks, the national forecast on a rolling-origin
+  backtest (numbers in the **AI** tab and in [REPORT.md](REPORT.md) §4, with what the test weeks
+  were and were not used for). The anomaly map and unusual days are screening aids with no ground
+  truth, so they carry no accuracy claim. A **backtest map** shows each cell of a test week against
+  its forecast interval.
+- **🎬 Guided tour.** Seven steps reproduce the five-minute demonstration. Each step sets the whole state, every filter included, so ◀ Back lands on the same view as Next and the tour is consistent whatever was set before. Step 4 frames one isolated drop of the Oran peak day.
 
 Design, data-cleaning rules and validation are documented in **[REPORT.md](REPORT.md)**.
 
@@ -131,7 +136,7 @@ python -m pytest -q
 ```
 
 **Before a demo**, with the dashboard running, drive every callback once (all time windows, map views,
-zoom levels, compare periods, selection, discoveries, tour and tabs; 52 checks in about a minute):
+zoom levels, compare periods, selection, discoveries, tour and tabs; 53 checks in about a minute):
 
 ```bash
 python scripts/smoke_dashboard.py

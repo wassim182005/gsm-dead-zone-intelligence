@@ -18,7 +18,8 @@ Every number here was produced by the code in this repository (`reports/*.json`,
   - Near Oran, drops jumped **889 → 3,500 in one week** while national drops moved +0.3 %, and fell
     back the next week.
   - Timimoun (56 → 444, Mar 2024) and Setif (58 → 355, Feb 2024) show lasting rises: the new level still held three weeks later.
-  - The brief's example, cell 8438a11ffffffff (196 → 570, +82 % drop time), is found automatically.
+  - A change we first spotted in our own exploratory analysis, r4 cell 8438a11ffffffff near Beni Abbes
+    (196 → 570 drops, +82 % drop time, week of 11 Feb 2024), is recovered by the scan at rank 44 of 4,995.
 - **Evolution.** At r7, 276 hotspots are persistent all year, 22 emerging (hot only since early
   2024) and 12 fading.
 - **Bias.**
@@ -305,9 +306,10 @@ it is a one-week spike.
 
 Ranking uses the standardised excess z = (observed − expected) / √(expected·(1 − p0)).
 
-The brief's example is found automatically. In the week of 11 Feb 2024, r4 cell 8438a11ffffffff rose
-from 196 to 570 drops (+191 %) while national drops changed +0.34 %. Its drop time rose 82 %;
-z = 13.5, q = 1.2e-40. Stronger cases exist:
+A change from our own exploratory analysis is recovered by the scan without being told where to look. In the
+week of 11 Feb 2024, r4 cell 8438a11ffffffff (151 km SW of Beni Abbes) rose from 196 to 570 drops (+191 %) while
+national drops changed +0.34 %. Its drop time rose 82 %; z = 13.5, q = 1.2e-40, rank 44 of 4,995; it is a
+one-week spike (19 % of the jump retained). Stronger cases exist:
 - **#1:** an r6 cell 12 km SW of Oran jumped 889 → 3,500 drops in the week of 28 May 2023
   (national +0.3 %) and fell back the next week, a one-week spike.
 - **Lasting rises:** near Timimoun (56 → 444, Mar 2024) and Setif (58 → 355, Feb 2024); near Saida a 5× jump (136 → 716, Sep 2023) was mostly gone the next weeks, a one-week spike.
@@ -664,7 +666,7 @@ The comparison is computed only while its tab is open, so it never slows ▶ Pla
   1. the year at a glance;
   2. isolating the worst class;
   3. the automatically discovered Oran spike;
-  4. one isolated drop of that week;
+  4. one isolated drop of its peak day (the map framed on that segment);
   5. hotspot trajectories;
   6. what the data cannot see: the Evidence view and the GPS-jump week;
   7. the forecast backtest.
@@ -699,9 +701,9 @@ Four models feed the map and timelines. All of them follow the same rules (`gsm/
 | Rule | What it means here |
 |---|---|
 | Time-ordered evaluation only | Features at a forecast origin use data up to that day; targets are strictly after it; no random K-fold on time series. |
-| Baselines first | Every model is compared with simple baselines on the **same held-out future weeks**. |
+| Baselines first | The two **forecasts** are compared with simple baselines on future data they were not fitted on: the hotspot forecast on four held-out March 2024 weeks, the national forecast on a rolling-origin backtest (§4.2). The anomaly score and the unusual-day flags have no ground truth: they are screening aids and carry no accuracy claim. |
 | No look-ahead through the calendar | Calendar features come from the **official public-holiday list**, known in advance. During review we found that an earlier version used the dashboard's descriptive "holiday-like" class, which is derived from each day's own volume. We replaced it. The effect was small: hotspot test MAE 7.41 → 7.46 (on the earlier cell universe, before the eligibility fix of §4.1), national MAPE 9.1 % → 9.5 % (11.3 % after the later past-only holiday-factor fix, §4.2). |
-| Calibrated intervals | Intervals are calibrated on weeks the model never saw, then checked on later weeks. |
+| Calibrated intervals | Hotspot intervals are calibrated on February 2024, after the training weeks (the same weeks also serve for early stopping, so they are not strictly unseen), then checked on the March 2024 test weeks. National intervals are quantiles of out-of-sample errors (§4.2). |
 | Deterministic runs | Fixed seeds, order-preserving joins, deterministic LightGBM. Two consecutive runs produced identical model cards. |
 
 ### 4.1 Hotspot forecast: next 7 days per 5 km² cell (map view *AI: forecast next 7 days*)
@@ -716,7 +718,7 @@ Four models feed the map and timelines. All of them follow the same rules (`gsm/
 | Features (19) | rates over 7 / 14 / 28 / 91 days and since the start; 28-day workday and weekend rates; persistence; days since the last drop; 7-vs-28-day trend; share of national drops; r5-neighbourhood rate; the target week's calendar (workdays, official public holidays, Ramadan days); usable days; cell latitude/longitude; a calendar-weighted rate. All are computed from data up to the origin. |
 | Train | origins up to January 2024 whose target week ends before calibration starts: **423,295 cell-weeks** |
 | Calibration | February 2024, used for early stopping and conformal calibration: **60,445** |
-| Test | the four weeks of **March 2024**, including Ramadan, never used for any choice: **60,460** |
+| Test | the four weeks of **March 2024**, including Ramadan, never used for fitting or calibration: **60,460**. They were looked at during development, twice: the interval *hull* below was added after a February-only calibration of the large cells covered 64 % of them, and a first *rise* rule was scored on them before it was replaced (see *Expected to rise next week*). So these are honest out-of-time results, not a pristine hold-out. |
 
 **Model**
 - LightGBM with a Poisson objective, early-stopped at 393 trees.
@@ -801,8 +803,9 @@ rate x3.41 · last-91-day rate x2.47". The inspector also gives the cell's recen
 - **The first rule tried was dropped.** It asked for the 80 % lower bound to sit above the recent level.
   It flagged a single cell in next week's forecast, too few to be useful. In the four backtest weeks it
   also flagged 1 cell, which did not rise.
-- **No other threshold was tried.** The 1.25× and +5 values were fixed before any scoring, so the
-  numbers below are not tuned on the test weeks.
+- **No other threshold was tried.** The 1.25× and +5 values were set once, when the first rule was
+  dropped, and never changed after their own backtest. The test weeks had been seen once through the
+  first rule (1 cell flagged), so the numbers below are not tuned on them, but the weeks are not untouched.
 - **Backtest on the four unseen March 2024 weeks, against unflagged cells with a similar recent level**
   (within the flagged cells' 10th–90th percentile):
 
@@ -956,8 +959,10 @@ step.
   | 17 | "GPS jumps excluded from every statistic" was inexact | they count in national totals; only their positions are never used |
   | 18 | hourly counts up to 2 drops/day below daily counts | drops of unknown duration count as started (unit test added) |
   | 19 | the tour, started with hour / day-type / drop-type filters on, narrated unfiltered facts over filtered maps | every tour step resets all filters and the hexagon size |
+  | 20 | tour ◀ Back (3 → 2, 5 → 4) kept the later step's window, map or view | every step sets every output; the smoke test asserts it for all 7 steps |
+  | 21 | tour step 4 drew all segments: the filter reset wiped the drop it had just isolated | an isolated drop remembers its window and filters and is cleared only when they really change (asserted) |
 
-  In all, 52 checks drive 218 callbacks of the running app over HTTP. A headless-Chrome pass
+  In all, 53 checks drive 225 callbacks of the running app over HTTP. A headless-Chrome pass
   clicks through the same flows. One bug was found only in the real browser and is now asserted:
   64-bit ids inside the investigated finding rounded by JavaScript.
 - **Randomised robustness test** (`scripts/fuzz_dashboard.py [n] [seed]`). It draws random
@@ -995,8 +1000,9 @@ step.
   - one control row holding every time control;
   - a map sized to the viewport.
 
-  The history brush sits right under the map. On a 768-pixel screen it starts at the fold,
-  because the essential time controls are already in the top row.
+  A **history ribbon** under the map puts the whole 13-month log on the first screen: one bar per
+  day, the current window in ink, missing days hatched; click a day or drag a period. The full
+  linked timelines start at the fold.
 - **No internet at the venue.** On load the browser checks whether the street basemap is
   reachable (3.5 s timeout) and otherwise switches to the offline basemap by itself. Everything
   else (data, models, scripts) is local. Tested with a cold browser whose external traffic was

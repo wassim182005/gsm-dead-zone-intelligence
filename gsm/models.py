@@ -3,8 +3,10 @@
 Validation principles (REPORT.md §4):
   * time-ordered splits only - every feature is computed from data <= the forecast
     origin, targets are strictly after it; no random K-fold on time series;
-  * every model is compared with simple baselines on the same held-out weeks;
-  * intervals are calibrated (split-conformal) on weeks the model never saw.
+  * both forecasts are compared with simple baselines on future data they were not fitted on
+    (hotspot: 4 held-out March 2024 weeks; national: rolling origins); the anomaly screens have no ground truth;
+  * hotspot intervals are calibrated (CQR / split-conformal) on Feb 2024, after the training weeks
+    (also the early-stopping weeks), and checked on the March test weeks.
 """
 from __future__ import annotations
 

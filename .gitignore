@@ -17,3 +17,6 @@ RESUME_STATE.json
 # Kaggle Writeup draft (pasted into the Kaggle form by hand; not part of the public repo)
 docs/kaggle_writeup.md
 reports/_card_run1.json
+
+# local Claude Code settings (not part of the project)
+.claude/

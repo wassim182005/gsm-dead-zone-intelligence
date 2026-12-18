@@ -792,8 +792,9 @@ def _build_ai(store: Store) -> html.Div:
     card = store.models.get("model_card")
     if not card:
         return html.Div(html.P("Models not built yet: run `python -m gsm.pipeline models`.", className="muted"))
-    parts = [html.P("Four models. The two forecasts were backtested on unseen future weeks against simple baselines (the row in "
-                    "bold is the one the dashboard uses); the two anomaly screens are checked against explicit rules.", className="muted")]
+    parts = [html.P("Four models. The two forecasts were backtested against simple baselines on future data they were not fitted on "
+                    "(the row in bold is the one the dashboard uses); the two anomaly screens have no ground truth: they are "
+                    "screening aids, not accuracy claims.", className="muted")]
     hs = card.get("hotspot")
     if hs:
         parts += [html.Div(f"1 · Hotspot forecast for {hs.get('horizon', 'the next 7 days')} (map view 'AI: forecast')", className="mini-t"),

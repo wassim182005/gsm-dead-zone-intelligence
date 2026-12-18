@@ -222,3 +222,13 @@ body { background:#eef1f4; font-family:"Segoe UI Variable Text", "Segoe UI", sys
 /* Large screens: the side panel uses the height it has, and the dark header runs edge to edge */
 .tabbody { max-height:max(430px, calc(100vh - 500px)); }
 .top { box-shadow:0 0 0 100vmax #15181c; clip-path:inset(0 -100vmax); }
+/* ============ history ribbon: the whole log on the first screen, under the map ============ */
+.map-graph { height:calc(100vh - 336px); min-height:360px; }
+.ribbon { display:flex; align-items:center; gap:8px; border-top:1px solid #e6e9ed; margin-top:2px; padding:2px 2px 0; }
+.rb-k { flex:0 0 auto; display:flex; flex-direction:column; line-height:1.15; }
+.rb-k b { font-size:10.5px; text-transform:uppercase; letter-spacing:.55px; color:#3b444e; }
+.rb-k span { font-size:10px; color:#6b7480; white-space:nowrap; }
+.rb-g { flex:1; min-width:0; height:46px; }
+.rb-go { flex:0 0 auto; font-size:11px; color:var(--blue); text-decoration:none; white-space:nowrap; }
+.rb-go:hover { text-decoration:underline; }
+html { scroll-behavior:smooth; }

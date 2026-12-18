@@ -134,9 +134,15 @@ def build(store) -> html.Div:
                     # the viewport-relative height lives on a wrapper: a responsive dcc.Graph forces its own height to 100 %
                     html.Div(className="map-graph", children=dcc.Graph(id="map", config={**GRAPH_CFG, "scrollZoom": True, "responsive": True},
                                                                          style={"height": "100%"})),
+                    # the whole log on the first screen: one bar per day, the window in ink; click a day / drag a period
+                    html.Div(className="ribbon", children=[
+                        html.Div(className="rb-k", children=[html.B("History"), html.Span("click a day · drag a period")]),
+                        dcc.Graph(id="ribbon", className="rb-g", config={"displayModeBar": False, "doubleClick": False}),
+                        html.A("all timelines ↓", href="#hist", className="rb-go", title="Jump to the linked timelines, the hourly zoom and the calendar"),
+                    ]),
                     html.Div(id="map-caption", className="caption"),
                 ]),
-                html.Div(className="card hist-card", children=[
+                html.Div(className="card hist-card", id="hist", children=[
                     html.Div(className="row-head", children=[
                         html.H3("History · brush to set the window (every view follows)"),
                         dcc.RadioItems(id="ov-metric", value="n", inline=True, className="seg",
