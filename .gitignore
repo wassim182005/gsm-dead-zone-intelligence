@@ -20,3 +20,6 @@ reports/_card_run1.json
 
 # local Claude Code settings (not part of the project)
 .claude/
+
+# real-data screenshots: derived from the confidential dataset, kept out of the public repo (Kaggle writeup only)
+docs/screens/

@@ -166,10 +166,11 @@ def map_figure(df: pl.DataFrame, ref: pl.DataFrame, view: str, res: int, center:
         fig.add_trace(go.Scattermap(lat=[], lon=[], mode="markers", showlegend=False, hoverinfo="skip"))
     if selected is not None:
         sid = h3.int_to_str(int(selected))
-        fig.add_trace(go.Choroplethmap(
-            geojson=geojson([selected]), locations=[sid], z=[0], featureidkey="id",
-            colorscale=[[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]], showscale=False,
-            marker=dict(line=dict(width=3, color=P.INK)), hoverinfo="skip", name="selected"))
+        for width, color in ((7, "#ffffff"), (3.5, P.INK)):      # white halo under an ink outline: visible on any fill
+            fig.add_trace(go.Choroplethmap(
+                geojson=geojson([selected]), locations=[sid], z=[0], featureidkey="id",
+                colorscale=[[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]], showscale=False,
+                marker=dict(line=dict(width=width, color=color)), hoverinfo="skip", name="selected", showlegend=False))
     has_segs = segs is not None and bool(segs.height or (jumps is not None and jumps.height))
     if has_segs:
         _add_segments(fig, segs, jumps, seg)

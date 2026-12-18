@@ -571,6 +571,8 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
                            bgcolor="rgba(255,255,255,0.9)", bordercolor=P.NODATA, borderwidth=2, borderpad=10)
     if not sel:
         tail = " · click a hexagon to inspect it and draw its start-to-end drop segments"
+    elif view in ("change", "trajectory"):
+        tail = " · selected cell outlined; its start-to-end drop segments are drawn in the window's own views (e.g. Frequency x duration)"
     elif seg_ok:
         tail = " · one drop isolated (bold): click another start point to switch, or Clear selection"
     else:
@@ -850,7 +852,7 @@ def discover_body(flt):
     return panels.discover_panel(STORE, flt)
 
 
-FLY_ZOOM = {4: 7.2, 5: 8.4, 6: 9.6}
+FLY_ZOOM = {4: 5.2, 5: 6.6, 6: 8.0}   # the deepest zoom whose automatic hexagon size is the resolution the change was tested at
 
 
 def finding_record(rank: int) -> dict | None:
