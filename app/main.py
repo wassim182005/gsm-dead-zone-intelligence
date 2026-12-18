@@ -689,6 +689,16 @@ def rise_go(clicks, ms):
     return "forecast", ms, {"cell": r["cell_s"], "res": 7}, "inspect", None
 
 
+@app.callback(Output("rise-csv", "data"), Input("rise-dl", "n_clicks"), prevent_initial_call=True)
+def rise_download(n):
+    """AI tab: next week's early-warning list with the rule's suggested action, as a CSV a field team can take away."""
+    if not n:
+        return no_update
+    hz = (STORE.models.get("model_card") or {}).get("hotspot", {}).get("origin", "")
+    import re as _re
+    return dcc.send_string(panels.rise_csv(STORE), f"early_warning_actions_origin_{_re.sub(r'[^0-9A-Za-z]+', '_', str(hz)).strip('_')}.csv")
+
+
 @app.callback(Output("case-md", "data"), Input({"type": "case-export", "index": ALL}, "n_clicks"), State("finding", "data"),
               prevent_initial_call=True)
 def case_export(clicks, f):

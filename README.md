@@ -76,7 +76,10 @@ and of **how much we actually know** about each place and hour.
     Coverage (86 %) is a rate over cells, not a promise for one, and the dashboard says so. Read this
     way, the 33 flagged cells split into **16 to check and 17 to watch** (dark and blue rings); 14 of the
     17 were mostly over-forecast in the test weeks, so for them the flag partly reflects the model
-    expecting an older, higher level to come back.
+    expecting an older, higher level to come back. An interval-calibration chart shows why: across all
+    12,281 r7 cells with four test weeks, per-cell records match chance at the overall rate (13.0 % held
+    their interval in 2 weeks or fewer, 12.9 % expected), but 17 of the 33 flagged cells did. The list is
+    also downloadable as next week's action list (CSV).
   - National fan chart, with its holiday adjustment plotted: a holiday on a workday or a Saturday cuts
     drops to 6–26 % of a normal day.
   - Isolation-Forest anomaly map.
@@ -154,7 +157,7 @@ python -m pytest -q
 ```
 
 **Before a demo**, with the dashboard running, drive every callback once (all time windows, map views,
-zoom levels, compare periods, selection, discoveries, tour and tabs; 58 checks in about a minute):
+zoom levels, compare periods, selection, discoveries, tour and tabs; 59 checks in about a minute):
 
 ```bash
 python scripts/smoke_dashboard.py

@@ -673,6 +673,36 @@ def rise_figure(rows: list[dict]) -> go.Figure:
     return fig
 
 
+def calibration_figure(by_size: dict, records: dict, p: float) -> go.Figure:
+    """Is the 80 % interval honest? Left: coverage on the test weeks by forecast size, against the 80 % target. Right: r7 cells
+    by how many of their 4 test weeks fell inside, against what the same overall rate would give if every cell were alike
+    (binomial): a wider spread means some cells are systematically missed - read each cell's own record."""
+    from math import comb
+    from plotly.subplots import make_subplots
+    fig = make_subplots(rows=1, cols=2, column_widths=[0.46, 0.54], horizontal_spacing=0.17,
+                        subplot_titles=("coverage by forecast (drops/wk)", "cells by own record (of 4 weeks)"))
+    ks = list(by_size)
+    lab = {"<10": "<10", "10-100": "10+", "100-1000": "100+", ">=1000": "1k+"}
+    fig.add_trace(go.Bar(x=[lab.get(k, k) for k in ks], y=[by_size[k] * 100 for k in ks], marker=dict(color="#7d8794", line=dict(width=0)), showlegend=False,
+                         hovertemplate="forecast %{x} drops / week: %{y:.1f} % of test cell-weeks inside<extra></extra>"), row=1, col=1)
+    fig.add_hline(y=80, line=dict(color=P.INK, width=1.5, dash="dot"), row=1, col=1)
+    n = sum(records.values())
+    x = [f"{k}/4" for k in range(5)]
+    fig.add_trace(go.Bar(x=x, y=[records.get(k, 0) for k in range(5)], name="cells observed", marker=dict(color="#7d8794", line=dict(width=0)),
+                         hovertemplate="%{y:,} r7 cells inside their interval in %{x} test weeks<extra></extra>"), row=1, col=2)
+    fig.add_trace(go.Scatter(x=x, y=[n * comb(4, k) * p ** k * (1 - p) ** (4 - k) for k in range(5)], mode="markers",
+                             name=f"if every cell had the overall {p * 100:.0f} %", marker=dict(size=10, symbol="diamond", color=P.ORANGE,
+                                                                                              line=dict(width=1.5, color="white")),
+                             hovertemplate="expected %{y:,.0f} cells at %{x} if all were alike<extra></extra>"), row=1, col=2)
+    base_layout(fig, 210, showlegend=True, bargap=0.25)
+    fig.update_layout(margin=dict(l=40, r=8, t=24, b=58), legend={**BOTTOM_LEGEND, "y": -0.22})
+    fig.update_annotations(font=dict(size=11, color=P.INK_2))
+    fig.update_yaxes(range=[0, 100], ticksuffix=" %", row=1, col=1)
+    fig.update_xaxes(tickangle=0, tickfont=dict(size=10), row=1, col=1)
+    fig.update_yaxes(title=dict(text="r7 cells", font=dict(size=10, color=P.INK_2)), row=1, col=2)
+    return fig
+
+
 def holiday_figure(hols: list[dict], factor: float | None) -> go.Figure:
     """The national forecast's holiday adjustment, exposed: each past public-holiday-like day's drops relative to its normal
     same-weekday level; holidays on a Friday (already the quiet day) barely move."""

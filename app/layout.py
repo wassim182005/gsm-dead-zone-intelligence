@@ -61,7 +61,7 @@ def build(store) -> html.Div:
         dcc.Store(id="bivsel", data=None),              # bivariate class isolated from the legend (0-8)
         dcc.Store(id="tour", data=None),                # guided demo: current step (None = closed)
         dcc.Store(id="fitmap", data=0),
-        dcc.Download(id="zones-csv"), dcc.Download(id="case-md"),                 # bump to re-fit the map to Algeria in the real map size
+        dcc.Download(id="zones-csv"), dcc.Download(id="case-md"), dcc.Download(id="rise-csv"),                 # bump to re-fit the map to Algeria in the real map size
         dcc.Store(id="windowb", data=None),
         dcc.Store(id="drawn", data=None),
         dcc.Interval(id="player", interval=2000, disabled=True),

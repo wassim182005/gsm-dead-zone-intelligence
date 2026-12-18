@@ -55,7 +55,7 @@ Every number here was produced by the code in this repository (`reports/*.json`,
 - the national forecast's holiday adjustment, plotted;
 - a 7-step guided tour that resets every filter at each step.
 
-All of it is regression-tested: 21 unit tests, and 58 end-to-end checks of the running app, plus a
+All of it is regression-tested: 21 unit tests, and 59 end-to-end checks of the running app, plus a
 headless-Chrome pass.
 
 **Contents:**
@@ -863,11 +863,15 @@ acts on one. So every forecast cell (r5–r7) shows, under the map:
   therefore says *watch*, not dispatch. The 86 % overall coverage is a rate over cells, not a promise for
   one; the dashboard says so next to each cell's own record.
 - **The whole list, read this way.** Of the 33 flagged cells, **16** get *plan a field check* (dark ring)
-  and **17** *watch* (blue ring). 14 of the 17 were mostly *over*-forecast in the test weeks. Per-cell
-  records are uneven: 9.5 % of all r7 cells held their interval in at most 1 of 4 test weeks (2.7 %
-  expected if every cell were calibrated at 80 %), and 18 % of the flagged ones (6 of 33). The flag
-  concentrates on cells where the model departs from the recent level, so it is exactly where reading
-  each cell's own record matters.
+  and **17** *watch* (blue ring). 14 of the 17 were mostly *over*-forecast in the test weeks.
+- **Per-cell honesty, and where it breaks.** Over the 12,281 r7 cells with four test weeks, per-cell
+  records match chance at the overall rate (83.5 %): 13.0 % held their interval in 2 weeks or fewer,
+  against 12.9 % expected if every cell were alike (231 cells in at most 1 week, 192 expected). So the
+  interval is honest cell by cell, not just on average. The flagged cells are different: **17 of the
+  33** held it in 2 weeks or fewer (52 %), 6 in at most 1. The flag picks cells where the model departs
+  from the recent level, and that is where it has been wrong more often, which is exactly why the
+  action rule reads each cell's own record. The AI tab shows both (coverage by size, and cells by
+  record against the binomial expectation).
 - **Limits.** Four test weeks are a thin record for one cell: a perfectly calibrated cell shows 1 of 4 or
   worse about 3 % of the time, and 2 of 4 or worse 18 % of the time. So the rule only decides between
   *watch* and *field check*; it never hides the flag.
@@ -1012,7 +1016,7 @@ step.
   | 24 | 'unseen', 'held-out', FDR and coverage wording broader than the method (independent review) | narrowed in the dashboard, README, REPORT and write-up |
   | 25 | 102 of 4,995 drill-downs did not add up to the tested totals (outage days counted), and raw counts gave 'contributions' above 100 % or of the wrong sign | drill-down on the test's usable days and on the excess over the national trend; offsets reported (all 4,995 checked by `scripts/verify_drill.py`) |
 
-  In all, 58 checks drive 249 callbacks of the running app over HTTP. A headless-Chrome pass
+  In all, 59 checks drive 251 callbacks of the running app over HTTP. A headless-Chrome pass
   clicks through the same flows. One bug was found only in the real browser and is now asserted:
   64-bit ids inside the investigated finding rounded by JavaScript.
 - **Randomised robustness test** (`scripts/fuzz_dashboard.py [n] [seed]`). It draws random

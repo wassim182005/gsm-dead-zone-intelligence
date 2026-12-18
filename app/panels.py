@@ -924,7 +924,51 @@ def _rise_section(store: Store, hs: dict) -> list:
             html.P(f"Grey: the drops a normal week at the last 28 days' rate would bring. Blue: the forecast and its 80 % interval. "
                    f"Rule: {hs.get('rise_rule', 'forecast clearly above the recent level')}. Click a row to fly there; the map's "
                    "'AI: forecast' view rings every flagged cell.", className="lg-small"),
-            chart, html.P(trust, className="lg-small lg-hint"), *_split_note(store)]
+            chart, html.P(trust, className="lg-small lg-hint"), *_split_note(store),
+            html.Button("↓ Next week's action list (CSV)", id="rise-dl", className="btn small",
+                        title="Every flagged cell: place, position, recent level, forecast and 80 % interval, its test-week record, "
+                              "the suggested action and the escalation threshold")]
+
+
+def rise_csv(store: Store) -> str:
+    """The early-warning list as a field-team CSV: one row per flagged r7 cell, with the rule's suggested action."""
+    rows = rise_list(store, k=10_000)
+    hz = (store.models.get("model_card") or {}).get("hotspot", {}).get("horizon", "next week")
+    df = pl.DataFrame([{"priority": r["i"] + 1, "place": r["place"], "h3_r7": r["cell_s"], "lat": round(r["lat"], 5), "lon": round(r["lon"], 5),
+                        "week": hz, "recent_level_drops": round(r["naive"], 1), "forecast_drops": round(r["pred"], 1),
+                        "interval80_low": round(r["lo"], 1), "interval80_high": round(r["hi"], 1),
+                        "test_weeks_inside": f"{r['inside']}/{r['n_rec']}",
+                        "suggested_action": "plan a field check" if r["action"] == "act" else "watch",
+                        "escalate_if_drops_above": round(r["hi"]) if r["action"] == "watch" else None,
+                        "drivers": r.get("why") or ""} for r in rows])
+    return ("# Suggested actions come from a written rule (flagged to rise + the cell's own test-week record), not from a model. "
+            "Drops below 30 % only; a fall in drops can mean fewer vehicles.\n" + df.write_csv())
+
+
+def _calibration(store: Store, hs: dict) -> list:
+    """How honest is the 80 % interval, overall and per cell."""
+    by_size = (hs.get("interval") or {}).get("test_coverage_by_forecast_size")
+    bt = store.models.get("hotspot_backtest")
+    if not by_size or bt is None:
+        return []
+    r7 = bt.filter(pl.col("res") == 7).with_columns(((pl.col("actual") >= pl.col("lo")) & (pl.col("actual") <= pl.col("hi"))).alias("ins"))
+    per = r7.group_by("cell").agg(pl.col("ins").sum().alias("k"), pl.len().alias("w")).filter(pl.col("w") == 4)
+    rec = {int(k): int(n) for k, n in per.group_by("k").agg(pl.len().alias("n")).iter_rows()}
+    p = float(per["k"].sum() / (4 * per.height)) if per.height else 0.0
+    weak = sum(v for k, v in rec.items() if k <= 2) / max(per.height, 1)
+    exp_weak = (1 - p) ** 4 + 4 * p * (1 - p) ** 3 + 6 * p ** 2 * (1 - p) ** 2
+    rows = rise_list(store, k=10_000)
+    fw = sum(r["inside"] <= 2 for r in rows)
+    return [html.Div("How honest is the 80 % interval? Overall, by size and per cell (March 2024 test weeks)", className="mini-t"),
+            dcc.Graph(figure=F.calibration_figure(by_size, rec, p), config=CFG),
+            html.P(f"By size the interval holds {min(by_size.values()) * 100:.1f}-{max(by_size.values()) * 100:.1f} %"
+                   + (" (some sizes slightly under 80 %)" if min(by_size.values()) < 0.8 else "") + ". "
+                   f"Per cell, the records of the {per.height:,} r7 cells with 4 test weeks match chance at the overall rate ({p * 100:.0f} %): "
+                   f"{weak * 100:.1f} % held their interval in 2 weeks or fewer, {exp_weak * 100:.1f} % expected. "
+                   + (f"The flagged cells are different: {fw} of the {len(rows)} expected to rise did as badly. The flag picks cells where the "
+                      "model departs from the recent level, and that is where it has been wrong more often - so the action rule reads "
+                      "each cell's own record." if rows else ""),
+                   className="lg-small")]
 
 
 def _split_note(store: Store) -> list:
@@ -960,6 +1004,7 @@ def _build_ai(store: Store) -> html.Div:
                   _metric_table(hs["table"], hs["columns"]),
                   html.P("Explore it: map view 'AI: backtest, forecast vs actual' shows every cell of a March 2024 test week "
                          "against its 80 % interval (step the window through March with ◀ ▶).", className="lg-small lg-hint"),
+                  *_calibration(store, hs),
                   *_rise_section(store, hs)]
     na = card.get("national")
     if na and "national_forecast" in store.models:

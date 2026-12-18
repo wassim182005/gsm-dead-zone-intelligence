@@ -971,6 +971,22 @@ def _split():
 
 check("early-warning list split by each cell's own record", _split)
 
+
+def _calib_csv():
+    ai = texts(call("ai-body.children", {**S, "tabs.value": "ai"}, ("tabs.value",), "ai tab calibration"))
+    expect("How honest is the 80 % interval" in ai and "match chance" in ai and "flagged cells are different" in ai, "AI tab: calibration by size and per cell missing")
+    r = call("rise-csv.data", {**S, "rise-dl.n_clicks": 1}, ("rise-dl.n_clicks",), "action list csv")
+    d = r.get("rise-csv.data") or {}
+    body = d.get("content", "")
+    lines = [x for x in body.splitlines() if x and not x.startswith("#")]
+    expect(d.get("filename", "").endswith(".csv") and lines[0].startswith("priority,place,h3_r7") and len(lines) - 1 == 33,
+           f"action list: {d.get('filename')} {len(lines) - 1} rows")
+    acts = [x.split(",")[11] for x in lines[1:]]
+    return f"calibration chart in the AI tab · {d.get('filename')}: {len(lines) - 1} cells, {acts.count('plan a field check')} check / {acts.count('watch')} watch"
+
+
+check("AI: interval calibration + next week's action list (CSV)", _calib_csv)
+
 # ---------------------------------------------------------------- report
 bad = [r for r in RESULTS if not r[0]]
 print(f"\n{len(RESULTS) - len(bad)}/{len(RESULTS)} checks passed · {len(TIMES)} callbacks · slowest:")
