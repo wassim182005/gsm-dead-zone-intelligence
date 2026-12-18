@@ -55,7 +55,7 @@ Every number here was produced by the code in this repository (`reports/*.json`,
 - the national forecast's holiday adjustment, plotted;
 - a 7-step guided tour that resets every filter at each step.
 
-All of it is regression-tested: 21 unit tests, and 54 end-to-end checks of the running app, plus a
+All of it is regression-tested: 21 unit tests, and 56 end-to-end checks of the running app, plus a
 headless-Chrome pass.
 
 **Contents:**
@@ -672,7 +672,7 @@ The comparison is computed only while its tab is open, so it never slows ▶ Pla
   4. one isolated drop of its peak day (the map framed on that segment);
   5. hotspot trajectories;
   6. what the data cannot see: the Evidence view and the GPS-jump week;
-  7. the forecast backtest.
+  7. from discovery to decision: the Oran spike's r7 cell on the forecast map, its track record and the suggested action.
 
   It makes the five-minute demonstration reproducible.
 - **Keyboard shortcuts** (`app/assets/keys.js`), for a fluid live demonstration:
@@ -837,6 +837,24 @@ rate x3.41 · last-91-day rate x2.47". The inspector also gives the cell's recen
 - **Where it is stored:** the rule and its backtest are in `model_card.json`
   (`hotspot.rise_rule`, `by_resolution.*.rise`).
 
+**From discovery to decision (per cell).** The early-warning flag is a rate over many cells; an operator
+acts on one. So every forecast cell (r5–r7) shows, under the map:
+- its **track record**: on each of the four test weeks, the interval the model gave one week ahead
+  against what happened (bars coloured inside / below / above);
+- a **suggested action** when it is flagged to rise. This is a written rule, not a model:
+  - *plan a field check* when the cell's interval held in at least 3 of its 4 test weeks;
+  - otherwise *watch, do not dispatch yet*, and escalate if next week's count exceeds the top of the
+    80 % interval.
+- **The Oran case.** The r6 discovery drills down to r7: one cell (873823041ffffff, ~5 km²) carries
+  **83.5 %** of the net increase (432 → 2,613 drops). It is one of the 33 cells flagged to rise next week
+  (forecast 31, 80 % interval 22–45, recent level 22), driven by its 91-day rate (×3.2): the model
+  expects the cell's older, higher level to return. In March its actual drops were 19, 18, 31 and 20,
+  below the interval in 3 of 4 weeks, so the model has been over-forecasting this cell. The rule
+  therefore says *watch*, not dispatch. The 86 % overall coverage is a rate over cells, not a promise for
+  one; the dashboard says so next to each cell's own record.
+- **Limits.** Four test weeks are a thin record for one cell (a 1-in-4 record can happen by chance to a
+  well-calibrated cell), so the rule only decides between *watch* and *field check*; it never hides the flag.
+
 ### 4.2 National daily forecast (fan chart in the *AI* tab)
 
 Daily national drops are driven by fleet activity, so the forecast is the **median of the same
@@ -933,7 +951,11 @@ step.
   - the JSON-precision trap with 64-bit H3 ids (the app stores ids as strings);
   - forecast calendar features known in advance (official holidays, Fri–Sat weekend).
 - **End-to-end reproduction:** `python -m gsm.pipeline` rebuilt every artefact from the raw CSVs
-  in one run. Running the models stage again gave an identical model card (run-time fields aside). Sorts are stable,
+  in one run. Running the models stage again gave an identical model card (run-time fields aside).
+  **Fresh-clone check:** a clone of the published repository, run with the pinned `requirements.txt` on the
+  raw CSVs into an empty data folder, rebuilt every processed aggregate and every model output identical
+  to the ones behind this report (the one file that differed only in row order is now written sorted),
+  and its 21 unit tests pass. Sorts are stable,
   joins keep their order, seeds are fixed and LightGBM runs in deterministic mode.
 - **Smoke tests** of every map view × resolution r4–r8 × six windows, plus a browser test of
   brushing, cell click, tooltips and tabs.
@@ -968,8 +990,11 @@ step.
   | 19 | the tour, started with hour / day-type / drop-type filters on, narrated unfiltered facts over filtered maps | every tour step resets all filters and the hexagon size |
   | 20 | tour ◀ Back (3 → 2, 5 → 4) kept the later step's window, map or view | every step sets every output; the smoke test asserts it for all 7 steps |
   | 21 | tour step 4 drew all segments: the filter reset wiped the drop it had just isolated | an isolated drop remembers its window and filters and is cleared only when they really change (asserted) |
+  | 22 | the forecast map drew only forecast cells with drops in the current window, unlike the eligibility rule | model maps ignore the window; legend and caption state the rule (asserted for three windows) |
+  | 23 | daily bars centred on midnight: a brush or window edge cut bars in half and could add a day | bars cover exactly their day (or hour); a ribbon drag keeps the days whose bar centre it covers (asserted) |
+  | 24 | 'unseen', 'held-out', FDR and coverage wording broader than the method (independent review) | narrowed in the dashboard, README, REPORT and write-up |
 
-  In all, 54 checks drive 234 callbacks of the running app over HTTP. A headless-Chrome pass
+  In all, 56 checks drive 241 callbacks of the running app over HTTP. A headless-Chrome pass
   clicks through the same flows. One bug was found only in the real browser and is now asserted:
   64-bit ids inside the investigated finding rounded by JavaScript.
 - **Randomised robustness test** (`scripts/fuzz_dashboard.py [n] [seed]`). It draws random

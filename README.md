@@ -10,7 +10,7 @@ and of **how much we actually know** about each place and hour.
   - 97 % of all GPS jumps in 8 days after the December collector restart;
   - 22 hotspots emerging and 12 fading;
   - 33 hotspots expected to rise next week;
-  - the forecast backtest.
+  - the forecast backtest (86 % of test cell-weeks inside their 80 % interval).
 - **Discover → Investigate (signature).** The dashboard finds hidden geographic changes by itself.
   It tests every r4–r6 hexagon on every pair of weeks on its *share* of national drops, using an exact
   binomial test with Benjamini–Hochberg FDR (nominal: drops are correlated, so findings are ranked
@@ -64,8 +64,15 @@ and of **how much we actually know** about each place and hour.
     and shown in a recent → forecast dumbbell chart (click to fly). On the four March 2024 test weeks,
     58 % of 220 flagged cell-weeks rose, against 32 % of unflagged cell-weeks at a similar level, and
     it held in each week (one season; no trend-only rule was tested against it).
-  - National fan chart, with its holiday adjustment plotted: a workday holiday cuts drops to about a
-    fifth.
+  - **From discovery to decision.** Every forecast cell shows its own track record on the four test
+    weeks (the interval the model gave a week ahead vs what happened) and, when it is flagged to rise,
+    a transparent suggested action: *plan a field check* if its interval held in at least 3 of 4 weeks,
+    otherwise *watch* and escalate above the top of the interval. The Oran case card drills down to the
+    r7 cell behind 83.5 % of the spike (432 → 2,613 drops): it is flagged to rise, but its interval held
+    in only 1 of 4 test weeks (3 below: over-forecast), so the action is *watch*, not dispatch.
+    Coverage (86 %) is a rate over cells, not a promise for one, and the dashboard says so.
+  - National fan chart, with its holiday adjustment plotted: a holiday on a workday or a Saturday cuts
+    drops to 6–26 % of a normal day.
   - Isolation-Forest anomaly map.
   - Unusual days flagged by a robust regression of drops on fleet activity.
   
@@ -75,7 +82,7 @@ and of **how much we actually know** about each place and hour.
   were and were not used for). The anomaly map and unusual days are screening aids with no ground
   truth, so they carry no accuracy claim. A **backtest map** shows each cell of a test week against
   its forecast interval.
-- **🎬 Guided tour.** Seven steps reproduce the five-minute demonstration. Each step sets the whole state, every filter included, so ◀ Back lands on the same view as Next and the tour is consistent whatever was set before. Step 4 frames one isolated drop of the Oran peak day.
+- **🎬 Guided tour.** Seven steps reproduce the five-minute demonstration. Each step sets the whole state, every filter included, so ◀ Back lands on the same view as Next and the tour is consistent whatever was set before. Step 4 frames one isolated drop of the Oran peak day; step 7 closes the Oran story with a prediction, its uncertainty and a decision.
 
 Design, data-cleaning rules and validation are documented in **[REPORT.md](REPORT.md)**.
 
@@ -139,7 +146,7 @@ python -m pytest -q
 ```
 
 **Before a demo**, with the dashboard running, drive every callback once (all time windows, map views,
-zoom levels, compare periods, selection, discoveries, tour and tabs; 54 checks in about a minute):
+zoom levels, compare periods, selection, discoveries, tour and tabs; 56 checks in about a minute):
 
 ```bash
 python scripts/smoke_dashboard.py
@@ -169,7 +176,7 @@ python scripts/fuzz_dashboard.py 60 7     # random UI states (windows, filters, 
 | 2:10 | Press **▶ Play**, pause, then pick the **One hour** preset and press **▶ Play** again | On a long window Play steps the year week by week, with colour classes fixed so weeks compare; the October gap shows NO DATA, never "good coverage". On one hour it replays that day hour by hour on the day's fixed scale. At 1 hour the zoom chart becomes a Gantt of individual drops: drops already running are dotted, drops continuing after the hour are marked ▶. |
 | 2:50 | **Evidence (bias)** and **Persistence + confidence** views, then the **Data quality** tab | A cell with no events is *unobserved*, not "good coverage". Faded colours mean too few events to trust; GPS jumps, frozen coordinates and never-closed sessions are counted, not hidden. The Quality tab opens on a discovery: **97 % of all GPS jumps fall in 8 days** after the December collector restart. That is a measurement artefact, never mapped. |
 | 3:40 | **Discover** tab → **Investigate →** on finding #1 | The tab opens with a test: no detectable national trend (Mann–Kendall p = 0.28 on 11 months). The findings do not depend on it, because each is tested on shares. Each finding carries a sparkline of its weekly share. Found automatically: near Oran, 889 → 3,500 drops in one week while national drops moved +0.3 % (z = 39). The **verdict strip** shows the checks at a glance: significant, national total nearly flat, robust drops. The case card pins it to **Thursday 1 June 2023: 1,549 drops**, about 12× a usual day, from 07:00 to 21:00 at 201 positions: 703 moving, 302 stationary and 544 of unknown mobility. That fits an area-wide degradation better than a parked fleet; the card says plainly that drops alone cannot prove a network cause. It survives removing inferred and flagged drops (745 → 2,449) and is back to normal the week after. Click that day in the card to open it everywhere; **↓ Export case** downloads the card as a brief. In **Compare**, Oran tops *Where it moved most* (+2,608 drops). |
-| 4:20 | Headline **33 hotspots expected to rise** → Show | The forecast map rings the 33 cells; the AI tab shows each one's recent level → forecast with its 80 % interval (click a row to fly there, the inspector gives its two SHAP drivers). The list's own backtest: 58 % of flagged cells rose vs 32 % of unflagged cells at a similar level, in each of the four weeks. The backtest table bolds the model in use; the national fan chart shows its holiday adjustment (a workday holiday cuts drops to about a fifth). |
+| 4:20 | Headline **33 hotspots expected to rise** → Show | The forecast map rings the 33 cells; the AI tab shows each one's recent level → forecast with its 80 % interval (click a row to fly there, the inspector gives its two SHAP drivers). The list's own backtest: 58 % of flagged cell-weeks rose vs 32 % of unflagged cell-weeks at a similar level, in each of the four weeks. The backtest table bolds the model in use; the national fan chart shows its holiday adjustment (a holiday on a workday or Saturday cuts drops to 6–26 % of a normal day). Close the Oran story: in its case card, **Open it in the forecast →** lands on the r7 cell behind 83.5 % of the spike, ringed; its own track record (1 of 4 test weeks inside the interval) turns the flag into *watch, escalate above 45*, not a dispatch. |
 
 ## 3. Repository layout
 

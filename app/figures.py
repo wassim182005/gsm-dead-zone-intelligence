@@ -267,26 +267,26 @@ def overview_figure(days: pl.DataFrame, metric: str, ramadan: list, incidents: p
         "dur": ("mean_dur_min", "Mean drop duration (min)", ".2f"),
         "per_cell": ("events_per_active_cell", "Events per active r7 cell (fleet-activity normalised)", ".2f"),
     }[metric]
-    d = days.with_columns((pl.col("outage_h") * 60 / pl.col("n")).alias("mean_dur_min"))
+    d = days.with_columns((pl.col("outage_h") * 60 / pl.col("n")).alias("mean_dur_min"), _noon("day"))
     fig = go.Figure()
     ymax = float(d.filter(pl.col("day_type") != "no_data")[col].max() or 1)
     for dt, name in [("workday", "Workday (Sun-Thu)"), ("weekend", "Weekend (Fri-Sat)"), ("holiday_like", "Holiday-like day")]:
         part = d.filter(pl.col("day_type") == dt)
-        fig.add_trace(go.Bar(x=part["day"], y=part[col], name=name, marker=dict(color=P.DAYTYPE_COLORS[dt], line=dict(width=0)),
+        fig.add_trace(go.Bar(x=part["xc"], y=part[col], name=name, marker=dict(color=P.DAYTYPE_COLORS[dt], line=dict(width=0)),
                              hovertemplate=f"%{{x|%a %d %b %Y}}<br>{title}: %{{y:{fmt}}}<extra>{name}</extra>"))
     nd = d.filter(pl.col("day_type") == "no_data")
     if nd.height:
         fig.add_trace(go.Bar(
-            x=nd["day"], y=[ymax] * nd.height, name="No data (missing file / outage)",
+            x=nd["xc"], y=[ymax] * nd.height, name="No data (missing file / outage)",
             marker=dict(color="rgba(0,0,0,0)", line=dict(width=0), pattern=dict(shape="/", fgcolor=P.NODATA, bgcolor="rgba(0,0,0,0)", size=6, solidity=0.35)),
             customdata=nd["logging"], hovertemplate="%{x|%a %d %b %Y}<br><b>NO DATA</b> (%{customdata}) - not zero outages<extra></extra>"))
     if incidents is not None and incidents.height:
         # screening aid, not proof: neutral ink markers, direction by shape; one legend entry for both shapes
         first = True
         for sign, sym, color, what in ((1, "triangle-up", P.INK, "more"), (-1, "triangle-down", P.INK_2, "fewer")):
-            inc = incidents.filter(pl.col("z") * sign > 0)
+            inc = incidents.filter(pl.col("z") * sign > 0).with_columns(_noon("date"))
             if inc.height:
-                fig.add_trace(go.Scatter(x=inc["date"], y=[ymax * 1.06] * inc.height, mode="markers",
+                fig.add_trace(go.Scatter(x=inc["xc"], y=[ymax * 1.06] * inc.height, mode="markers",
                                          name="Unusual day: ▲ more / ▼ fewer drops than activity predicts",
                                          legendgroup="unusual", showlegend=first,
                                          marker=dict(symbol=sym, size=9, color=color, line=dict(width=1, color="white")),
@@ -319,10 +319,15 @@ def overview_figure(days: pl.DataFrame, metric: str, ramadan: list, incidents: p
     return fig
 
 
+def _noon(col: str) -> pl.Expr:
+    """x position of a daily bar: noon, so the bar of day D spans exactly [D, D+1) on a time axis."""
+    return (pl.col(col).cast(pl.Datetime("us")) + pl.duration(hours=12)).alias("xc")
+
+
 def ribbon_figure(days: pl.DataFrame, start: datetime, end: datetime) -> go.Figure:
     """The whole 13-month log on the first screen, under the map: one bar per day, the window in ink, no-data days
     hatched. Click a day to open it, drag across to pick a period (every view follows)."""
-    d = days.select("day", "n", "day_type", "logging")
+    d = days.select("day", "n", "day_type", "logging").with_columns(_noon("day"))
     d0 = pl.lit(start.date())
     inside = (pl.col("day") >= d0) & (pl.col("day") < pl.lit((end - timedelta(microseconds=1)).date() + timedelta(days=1)))
     ok = d.filter(pl.col("day_type") != "no_data").with_columns(inside.alias("in"))
@@ -331,11 +336,11 @@ def ribbon_figure(days: pl.DataFrame, start: datetime, end: datetime) -> go.Figu
     for flag, color, name in ((False, "#c5ccd4", "day outside the window"), (True, P.INK, "day in the window")):
         part = ok.filter(pl.col("in") == flag)
         if part.height:
-            fig.add_trace(go.Bar(x=part["day"], y=part["n"], marker=dict(color=color, line=dict(width=0)), name=name,
+            fig.add_trace(go.Bar(x=part["xc"], y=part["n"], marker=dict(color=color, line=dict(width=0)), name=name,
                                  hovertemplate="%{x|%a %d %b %Y}: %{y:,.0f} drops<br><i>click: open this day · drag: pick a period</i><extra></extra>"))
     nd = d.filter(pl.col("day_type") == "no_data")
     if nd.height:
-        fig.add_trace(go.Bar(x=nd["day"], y=[ymax] * nd.height, name="no data",
+        fig.add_trace(go.Bar(x=nd["xc"], y=[ymax] * nd.height, name="no data",
                              marker=dict(color="rgba(0,0,0,0)", line=dict(width=0),
                                          pattern=dict(shape="/", fgcolor=P.NODATA, bgcolor="rgba(0,0,0,0)", size=5, solidity=0.4)),
                              customdata=nd["logging"], hovertemplate="%{x|%a %d %b %Y}: <b>NO DATA</b> (%{customdata}), not zero drops<extra></extra>"))
@@ -345,7 +350,8 @@ def ribbon_figure(days: pl.DataFrame, start: datetime, end: datetime) -> go.Figu
                       hoverlabel=dict(font=dict(family=P.FONT, size=12)), font=dict(family=P.FONT, size=9, color=P.INK_2))
     fig.update_xaxes(type="date", showgrid=False, tickformat="%b %y", dtick="M1", ticklabelmode="period", ticks="",
                      tickfont=dict(size=9, color=P.INK_2), fixedrange=True, linecolor=P.AXIS,
-                     range=[days["day"].min() - timedelta(days=0.6), days["day"].max() + timedelta(days=0.6)])
+                     range=[datetime.combine(days["day"].min(), datetime.min.time()),
+                            datetime.combine(days["day"].max(), datetime.min.time()) + timedelta(days=1)])
     fig.update_yaxes(visible=False, fixedrange=True, range=[0, ymax * 1.04])
     return fig
 
@@ -358,7 +364,8 @@ def zoom_figure(hourly: pl.DataFrame, metric: str, title: str, window_label: str
     col, ylab = {"outage": ("outage_min", f"Outage minutes in the {unit}"), "started": ("started", f"Drops started in the {unit}"),
                  "active": ("active", "Drops active at any time in the hour")}[metric]
     when = "%{x|%a %d %b %H:00}" if unit == "hour" else "%{x|%a %d %b %Y}"
-    h = hourly.with_columns((pl.col("outage_s") / 60).alias("outage_min"))
+    h = hourly.with_columns((pl.col("outage_s") / 60).alias("outage_min"),
+                            (pl.col("hour") + pl.duration(minutes=30) if unit == "hour" else pl.col("hour") + pl.duration(hours=12)).alias("hour"))
     ok = h.filter(pl.col("logging") == "ok")
     bad = h.filter(pl.col("logging") != "ok")
     fig = go.Figure()
@@ -587,12 +594,27 @@ def month_rhythm_figure(df: pl.DataFrame, ramadan: list, first, last) -> go.Figu
     return fig
 
 
-def forecast_context_figure(ws: pl.DataFrame, pred: float, lo: float, hi: float) -> go.Figure:
-    """Weekly drops (bars) then next week's forecast as a point with its 80 % interval."""
+def forecast_context_figure(ws: pl.DataFrame, pred: float, lo: float, hi: float, bt: list[dict] | None = None) -> go.Figure:
+    """Weekly drops (bars) then next week's forecast as a point with its 80 % interval. With `bt`, the test weeks show the
+    interval the model had given one week ahead (grey), and their bar is coloured by the verdict: inside, above or below."""
     fig = go.Figure()
     x = ws["week"].to_list()
-    fig.add_trace(go.Bar(x=x, y=ws["n"], name="observed week", marker=dict(color="#b9c7d8", line=dict(width=0)),
-                         hovertemplate="week of %{x|%d %b %Y}: %{y:,} drops<extra></extra>"))
+    verdict = {}
+    for b in bt or []:
+        verdict[b["week"]] = "inside" if b["lo"] <= b["actual"] <= b["hi"] else ("above" if b["actual"] > b["hi"] else "below")
+    col = {"inside": "#7d8794", "above": P.DIVERGING[4], "below": P.DIVERGING[0]}
+    fig.add_trace(go.Bar(x=x, y=ws["n"], name="observed week", marker=dict(color=[col.get(verdict.get(d), "#b9c7d8") for d in x],
+                                                                            line=dict(width=0)),
+                         customdata=[verdict.get(d, "") for d in x],
+                         hovertemplate="week of %{x|%d %b %Y}: %{y:,} drops<extra>%{customdata}</extra>"))
+    if bt:
+        fig.add_trace(go.Scatter(x=[b["week"] for b in bt], y=[b["pred"] for b in bt], mode="markers", name="test-week forecast (80 %)",
+                                 marker=dict(size=8, symbol="diamond-open", color=P.INK, line=dict(width=1.5)),
+                                 error_y=dict(type="data", symmetric=False, array=[b["hi"] - b["pred"] for b in bt],
+                                              arrayminus=[b["pred"] - b["lo"] for b in bt], color=P.INK_2, thickness=1.5, width=5),
+                                 customdata=[[b["lo"], b["hi"], b["actual"], verdict[b["week"]]] for b in bt],
+                                 hovertemplate="test week of %{x|%d %b}: forecast %{y:,.0f} (80 %: %{customdata[0]:,.0f}-%{customdata[1]:,.0f}), "
+                                               "actual %{customdata[2]:,.0f}: <b>%{customdata[3]}</b><extra></extra>"))
     nxt = (x[-1] + timedelta(days=7)) if x else None
     if nxt is not None:
         fig.add_trace(go.Scatter(x=[nxt], y=[pred], mode="markers", name="forecast (80 % interval)",

@@ -236,3 +236,7 @@ html { scroll-behavior:smooth; }
 .tour[style*="flex"] ~ .main .map-graph { height:calc(100vh - 404px); min-height:330px; }
 .cmp-sugg { display:flex; flex-direction:column; gap:5px; margin-top:8px; }
 .cmp-sugg .cmp-go { text-align:left; white-space:normal; }
+/* suggested action (a transparent rule, not a model) */
+.decision { border-left:4px solid #7d8794; background:#f5f7fa; padding:5px 8px; border-radius:0 6px 6px 0; margin:6px 0; }
+.decision.act { border-left-color:#c4511a; background:#fff4ec; }
+.decision.watch { border-left-color:#1b64be; background:#eef5fd; }

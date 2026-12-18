@@ -195,8 +195,13 @@ def set_window(relayout, preset, _reset, cal, _tick, _sp, _sn, _zo, rb_click, rb
             xs = ((rb_sel or {}).get("range") or {}).get("x")
             if not xs:
                 return no_update
-            s = datetime.combine(parse_ts(xs[0]).date(), time())
-            e = datetime.combine(parse_ts(xs[1]).date(), time()) + timedelta(days=1)
+            # a day is in the period when the box covers its bar's centre (noon), exactly the bars Plotly highlights
+            a, b = sorted((parse_ts(xs[0]) - timedelta(hours=12), parse_ts(xs[1]) - timedelta(hours=12)))
+            s = datetime.combine(a.date(), time()) + (timedelta(days=1) if a.time() != time() else timedelta())
+            e = datetime.combine(b.date(), time()) + timedelta(days=1)
+            if e <= s:                                  # the box covered no bar centre: the day under its middle
+                s = datetime.combine((a + (b - a) / 2 + timedelta(hours=12)).date(), time())
+                e = s + timedelta(days=1)
         else:
             if not rb_click or not rb_click.get("points"):
                 return no_update
@@ -385,7 +390,9 @@ def model_frame(name: str, value_col: str, res: int, w: Window) -> pl.DataFrame 
     sub = mdf.filter(pl.col("res") == res)
     if sub.is_empty():
         return None
-    base = STORE.cell_metrics(res, w)
+    # a model value is a property of next week (forecast) or of the whole history (anomaly): never filtered by the window,
+    # so the cells drawn are exactly the model's eligible cells
+    base = STORE.cell_metrics(res, STORE.full_window())
     out = base.join(sub.drop("res"), on="cell", how="inner")
     if "unc_fc" in out.columns:   # the map fades by forecast certainty; the tooltip keeps the cell's historical evidence label
         lab = pl.col("unc_fc").replace_strict({0: "narrow", 1: "medium", 2: "wide"}, default="?", return_dtype=pl.String)
@@ -496,9 +503,10 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
             lg_note = "Not available at this hex size: the models are fitted and validated at r5-r7."
         elif view == "forecast":
             fc = STORE.models.get("model_card", {}).get("hotspot", {})
-            note = f" · LightGBM forecast for {fc.get('horizon', 'the next 7 days')}; 80 % interval in the tooltip"
+            note = (f" · LightGBM forecast for {fc.get('horizon', 'the next 7 days')} of every cell with >= 1 drop in the 28 days before the "
+                    "origin, whatever the window; 80 % interval in the tooltip")
         else:
-            note = " · share of a cell's drops scored as telemetry anomalies (Isolation Forest, top 1 %)"
+            note = " · share of a cell's drops scored as telemetry anomalies (Isolation Forest, top 1 %), whole history, whatever the window"
     else:
         full = STORE.cell_metrics(res, w)
     bounds = None
@@ -512,7 +520,7 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
     segs, jumps, sel_cell = None, None, None
     if sel:
         sel_cell = h3.str_to_int(sel["cell"])
-        if view not in ("change", "trajectory"):       # segments belong to the window's own views
+        if view not in ("change", "trajectory", "forecast", "backtest"):   # segments belong to the window's own views, not the model maps
             segs = STORE.cell_events(sel_cell, sel["res"], w, limit=800)
             jumps = STORE.cell_jumps(sel_cell, sel["res"], w) if w.mob == "all" else None
     # while playing, colour classes come from the whole history (same filters) so successive weeks are comparable
@@ -563,15 +571,15 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
             fig.add_trace(go.Scattermap(lat=lat, lon=lon, mode="markers", marker=dict(size=10, color="white"),
                                         customdata=[["rise", r["cell_s"]] for r in rise], hovertext=hov, hoverinfo="text",
                                         name=f"expected to rise next week ({len(rise)})", showlegend=False))
-            note += f" · rings = the {len(rise)} r7 cells expected to rise next week (forecast >= 1.25x their recent level)"
-    if STORE.usable_days(w).len() == 0:
+            note += f" · rings = the {len(rise)} r7 cells expected to rise next week (forecast >= 1.25x their recent level and >= 5 drops above it)"
+    if STORE.usable_days(w).len() == 0 and view not in ("forecast", "anomaly", "trajectory", "backtest"):   # model maps ignore the window
         overlay = "<b>NO DATA in this window</b><br>missing files or logging outage:<br>blank here is not good coverage"
     if overlay:
         fig.add_annotation(text=overlay, x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False, font=dict(size=16, color=P.INK),
                            bgcolor="rgba(255,255,255,0.9)", bordercolor=P.NODATA, borderwidth=2, borderpad=10)
     if not sel:
         tail = " · click a hexagon to inspect it and draw its start-to-end drop segments"
-    elif view in ("change", "trajectory"):
+    elif view in ("change", "trajectory", "forecast", "backtest"):
         tail = " · selected cell outlined; its start-to-end drop segments are drawn in the window's own views (e.g. Frequency x duration)"
     elif seg_ok:
         tail = " · one drop isolated (bold): click another start point to switch, or Clear selection"
@@ -579,7 +587,9 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
         tail = (" · segments = start-to-end of each drop in the selected cell (sample of up to 800); hover a start point for "
                 "its details, click it to isolate the drop" + ("; red = GPS jumps touching the cell: counted in national totals, but their positions are never used (no hexagon, no moving/stationary class)"
                                                               if jumps is not None and jumps.height else ""))
-    cap = (f"H3 r{res} hexagons · {df.height:,} drawn of {full.height:,} cells with evidence in this window"
+    what = {"forecast": "cells forecast", "anomaly": "cells scored", "backtest": "cells in the test week",
+            "trajectory": "cells with history"}.get(view, "cells with evidence in this window")
+    cap = (f"H3 r{res} hexagons · {df.height:,} drawn of {full.height:,} {what}"
            + (" (top by drops; zoom in for all)" if capped else "") + note + tail)
     return fig, panels.legend(spec, view), cap, {"res": res, "bounds": bounds, "view": view, "fly": (ms or {}).get("fly", 0)}
 
@@ -605,8 +615,8 @@ def select_cell(click, _c, _r, wd, hours, daytypes, mob):
 
 # ============================================================================ inspector
 @app.callback(Output("inspector", "children"), Input("selected", "data"), Input("window", "data"), Input("hours", "value"),
-              Input("daytypes", "value"), Input("mob", "value"), Input("seg", "data"), Input("finding", "data"))
-def inspector(sel, wd, hours, daytypes, mob, seg, finding):
+              Input("daytypes", "value"), Input("mob", "value"), Input("seg", "data"), Input("finding", "data"), Input("view", "value"))
+def inspector(sel, wd, hours, daytypes, mob, seg, finding, view):
     w = window_of(wd, hours, daytypes, mob)
     if not sel:
         return panels.priorities(STORE, w)
@@ -615,7 +625,7 @@ def inspector(sel, wd, hours, daytypes, mob, seg, finding):
         f0 = datetime.fromisoformat(finding["prev"])          # the case card belongs to its two weeks
         if w.start < f0 + timedelta(days=14) and w.end > f0:
             show = finding
-    return panels.inspector(STORE, h3.str_to_int(sel["cell"]), sel["res"], w, seg, show)
+    return panels.inspector(STORE, h3.str_to_int(sel["cell"]), sel["res"], w, seg, show, model_first=view in ("forecast", "backtest"))
 
 
 @app.callback(Output("zones-csv", "data"), Input("zones-dl", "n_clicks"), State("window", "data"), State("hours", "value"),
@@ -755,10 +765,8 @@ TOUR = [
      "the only positive evidence of coverage), and cells only crossed while degraded. Blank means unobserved. The Quality tab opens "
      "on a measurement artefact: 97 % of the year's GPS jumps fall in 8 days after the collector restarted in December. They are "
      "counted, but never mapped."),
-    ("A forecast you can audit",
-     "The next-week hotspot forecast was tested on four held-out March 2024 weeks: 86 % of cell-weeks fell inside their 80 % "
-     "interval and the error is 14 % below the better naive baseline. The map shows the week of 10 March. Grey = inside, red/blue = above/below. 'AI: forecast' shows the coming week and rings "
-     "the 33 cells expected to rise."),
+    ("From discovery to decision",
+     "Back to Oran: "),
 ]
 
 
@@ -840,8 +848,29 @@ def tour_apply(step, ms, fit):
     elif step == 5:
         out = [full, "evidence", "prev", {"zoom": 9.2, "center": {"lat": 36.72, "lon": 3.08}, "fly": fly}, None, "dq", None, None, None, True]   # street scale: classes separate
     else:
-        bt = {"start": "2024-03-10T00:00:00", "end": "2024-03-17T00:00:00"}
-        out = [bt, "backtest", "prev", {"zoom": 8.4, "center": {"lat": 36.55, "lon": 3.2}, "fly": fly}, None, "ai", None, None, None, True]
+        f = finding_record(1)
+        d = panels.drill_info(STORE, f)
+        if d is None:                                   # no concentrated r7 cell: the national forecast map
+            out = [full, "forecast", "prev", {"zoom": 6.1, "center": {"lat": 35.3, "lon": 3.0}, "fly": fly}, None, "ai", None, None, None, True]
+            text += "the forecast map rings the cells expected to rise next week."
+        else:
+            lat, lon = h3.cell_to_latlng(d["cell_s"])
+            out = [full, "forecast", "prev", {"zoom": DRILL_ZOOM, "center": {"lat": lat, "lon": lon}, "fly": fly},
+                   {"cell": d["cell_s"], "res": 7}, "inspect", f, None, None, True]
+            text += (f"one r7 cell (~5 km2) carries {d['part'] * 100:.0f} % of the spike ({d['n_prev']:,} → {d['n_now']:,} drops). ")
+            fc = d["fc"]
+            if fc is not None:
+                text += (f"The forecast {'rings it among the cells expected to rise' if fc.get('worsen') else 'does not flag it'}: "
+                         f"{fc['pred']:,.0f} drops next week (80 % {fc['lo']:,.0f}-{fc['hi']:,.0f}). ")
+            if d["rec"]:
+                ins = sum(r["lo"] <= r["actual"] <= r["hi"] for r in d["rec"])
+                cov = (STORE.models.get("model_card") or {}).get("hotspot", {}).get("results", {}).get(
+                    "LightGBM Poisson (+conformal 80 %)", {}).get("PI80_coverage") or 0
+                text += (f"Its own record on the {len(d['rec'])} test weeks: {ins} inside its interval, while {cov * 100:.0f} % of all "
+                         "cell-weeks were inside theirs - coverage is a rate over cells, not a promise for one. ")
+            if d["act"]:
+                text += d["act"][0].replace("Suggested action: ", "So: ").rstrip(".") + "."
+
     box = [html.Div(f"Guided tour · {step + 1} / {len(TOUR)}", className="tour-k"), html.Div(title, className="tour-t"), html.P(text)]
     return tuple(out) + (box, {"display": "flex"}, refit) + neutral
 
@@ -1041,6 +1070,23 @@ def compare(wd, bpreset, hours, daytypes, mob, tab):
     a = window_of(wd, hours, daytypes, mob)
     parts, lab_b = window_b(bpreset, a)
     return panels.compare(STORE, a, parts, fmt_window(a), lab_b, movers(a, parts))
+
+
+DRILL_ZOOM = 9.3        # the deepest zoom whose automatic hexagon size is r7
+
+
+@app.callback(Output("view", "value", allow_duplicate=True), Output("mapstate", "data", allow_duplicate=True),
+              Output("selected", "data", allow_duplicate=True), Output("tabs", "value", allow_duplicate=True),
+              Output("player", "disabled", allow_duplicate=True),
+              Input({"type": "drill-go", "index": ALL}, "n_clicks"), State("mapstate", "data"), prevent_initial_call=True)
+def drill_go(clicks, ms):
+    """Case card -> the r7 cell behind the change, on the forecast map: its ring, forecast, track record and suggested action."""
+    trig = ctx.triggered_id
+    if not isinstance(trig, dict) or not ctx.triggered or not ctx.triggered[0].get("value"):
+        return (no_update,) * 5
+    lat, lon = h3.cell_to_latlng(trig["index"])
+    ms = {**(ms or {}), "center": {"lat": lat, "lon": lon}, "zoom": DRILL_ZOOM, "fly": (ms or {}).get("fly", 0) + 1}
+    return "forecast", ms, {"cell": trig["index"], "res": 7}, "inspect", True
 
 
 @app.callback(Output("window", "data", allow_duplicate=True), Output("bpreset", "value", allow_duplicate=True),

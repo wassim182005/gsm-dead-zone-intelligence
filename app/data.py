@@ -388,6 +388,22 @@ class Store:
         nat = self.cubes[res].join(wk, on="day", how="inner").group_by("week").agg(pl.col("n").sum().alias("N"))
         return wk, ud.join(nat, on="week", how="left").sort("week")
 
+    @lru_cache(maxsize=32)
+    def drill(self, cell: int, res: int, prev: date, week: date, to: int = 7) -> pl.DataFrame:
+        """Where inside a cell a weekly change happened: its r`to` descendants' drops in week `prev` and week `week`,
+        sorted by their part of the cell's net change (the r7 cube, so the sums are those of the change test)."""
+        if to <= res or to not in self.cubes:
+            return pl.DataFrame()
+        p0, w0 = prev, week
+        cube = self.cubes[to].filter(pl.col("day").is_between(p0, w0 + timedelta(days=6)))
+        cube = cube.filter(plh3.cell_to_parent("cell", res) == cell) if res < to else cube
+        g = cube.group_by("cell").agg(pl.col("n").filter(pl.col("day") < w0).sum().alias("n_prev"),
+                                      pl.col("n").filter(pl.col("day") >= w0).sum().alias("n_now"))
+        net = float(g["n_now"].sum() - g["n_prev"].sum()) if g.height else 0.0
+        return (g.with_columns((pl.col("n_now") - pl.col("n_prev")).alias("delta"))
+                .with_columns((pl.col("delta") / net if net else pl.lit(None, pl.Float64)).alias("part"))
+                .sort(pl.col("delta").abs(), descending=True))
+
     def weekly_share(self, cell: int, res: int) -> pl.DataFrame:
         """Weekly drops of a cell and its share of national drops (weeks with < 5 usable days left as gaps)."""
         wk, nat = self._weeks(res)

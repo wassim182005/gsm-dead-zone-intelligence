@@ -885,6 +885,51 @@ def _cmp_suggest():
 
 check("compare: one-click suggestions", _cmp_suggest)
 
+
+def _drill_decision():
+    import datetime as _dt
+    tour = call("window.data", {**S, "tour.data": 6, "mapstate.data": S["mapstate.data"]}, ("tour.data",), "tour step 7", hint="tour")
+    t7 = texts(tour.get("tour-text.children"))
+    sel = tour.get("selected.data") or {}
+    expect(tour.get("view.value") == "forecast" and sel.get("res") == 7, f"tour step 7 should open an r7 cell on the forecast map: {sel}")
+    expect("carries" in t7 and "test weeks" in t7 and ("watch" in t7 or "field check" in t7), f"tour step 7 text: {t7[:160]}")
+    fnd = tour.get("finding.data")
+    card = texts(call("inspector.children", {**S, "selected.data": {"cell": fnd["cell_s"], "res": int(fnd["res"])}, "finding.data": fnd,
+                                             "window.data": {"start": fnd["week"] + "T00:00:00",
+                                                             "end": (_dt.date.fromisoformat(fnd["week"]) + _dt.timedelta(days=7)).isoformat() + "T00:00:00"}},
+                      ("selected.data",), "case card drill"))
+    expect("Where exactly (r7" in card and "Then what?" in card and "Suggested action" in card, f"case card drill-down: {card[:200]}")
+    ins = texts(call("inspector.children", {**S, "selected.data": sel, "view.value": "forecast", "window.data": FULL}, ("selected.data",), "r7 decision"))
+    expect(ins.find("Forecast in context") < ins.find("Drops in window") and "own track record" in ins and "Suggested action" in ins,
+           "forecast view: the forecast, its track record and the action should lead the inspector")
+    v = {**S, '{"index":["ALL"],"type":"drill-go"}.n_clicks': [{"id": {"index": sel["cell"], "type": "drill-go"}, "property": "n_clicks", "value": 1}]}
+    g = call("view.value", v, ('{"index":"%s","type":"drill-go"}.n_clicks' % sel["cell"],), "drill go", hint="drill-go")
+    expect(g.get("view.value") == "forecast" and (g.get("selected.data") or {}).get("cell") == sel["cell"], f"drill go: {g}")
+    rec = ins[ins.find("own track record"):][:90]
+    return f"Oran → r7 {sel['cell']} · {rec} · tour step 7 ends on a rule-based action"
+
+
+check("discovery → r7 drill-down → forecast → track record → action", _drill_decision)
+
+
+def _eligibility():
+    import re as _re
+    ms = {"zoom": 9.3, "center": {"lat": 35.62, "lon": -0.69}}
+    caps = []
+    for wd in (FULL, WIN["day"], {"start": "2023-10-15T00:00:00", "end": "2023-10-22T00:00:00"}):   # whole history, one day, a no-data week
+        r = call("map.figure", {**S, "view.value": "forecast", "mapstate.data": ms, "window.data": wd}, ("window.data",), "forecast map by window")
+        cap = texts(r.get("map-caption.children"))
+        m = _re.search(r"of ([\d,]+) cells forecast", cap)
+        expect(m and "whatever the window" in cap and ">= 5 drops above it" in cap, f"forecast caption: {cap[:200]}")
+        overlay = json.dumps(r.get("map.figure", {}).get("layout", {}).get("annotations", []))
+        expect("NO DATA" not in overlay, "a forecast map must not be covered by the window's NO DATA overlay")
+        caps.append(m.group(1) if m else "?")
+    expect(len(set(caps)) == 1, f"forecast cells should not depend on the window: {caps}")
+    return f"r7 forecast cells = {caps[0]} for the whole history, one day and a no-data week · ring rule in full"
+
+
+check("AI eligibility: the forecast map ignores the time window", _eligibility)
+
 # ---------------------------------------------------------------- report
 bad = [r for r in RESULTS if not r[0]]
 print(f"\n{len(RESULTS) - len(bad)}/{len(RESULTS)} checks passed · {len(TIMES)} callbacks · slowest:")

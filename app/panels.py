@@ -79,17 +79,21 @@ def legend(spec: dict, view: str) -> html.Div:
             fmt = _num
         labels = [f"< {fmt(b[0])}", f"{fmt(b[0])}-{fmt(b[1])}", f"{fmt(b[1])}-{fmt(b[2])}", f"> {fmt(b[2])}"]
         c = spec["colors"]
-        rows = (["narrow 80 % interval", "medium interval", "wide interval"] if spec["view"] == "forecast"
+        rows = (["narrow 80 % interval (< 1x the forecast)", "medium (1-2.5x)", "wide (>= 2.5x)"] if spec["view"] == "forecast"
                 else ["reliable (>= 30 drops)", "uncertain (5-29)", "sparse (< 5)"])
         body = [html.Div(className="vsup", children=[
             html.Div(className="vsup-row", children=[html.Span(rows[0], className="vsup-k")] + [_sw(c[0][i], labels[i]) for i in range(4)]),
             html.Div(className="vsup-row", children=[html.Span(rows[1], className="vsup-k")] + [_sw(c[1][0], "lower half"), _sw(c[1][1], "upper half")]),
             html.Div(className="vsup-row", children=[html.Span(rows[2], className="vsup-k")] + [_sw(c[2][0], "value withheld")]),
-            html.Div("Value-suppressing palette: the less evidence a cell has, the fewer colour steps it may use.", className="lg-small"),
+            html.Div("Value-suppressing palette: the less certain a cell's value, the fewer colour steps it may use." if spec["view"] == "forecast"
+                     else "Value-suppressing palette: the less evidence a cell has, the fewer colour steps it may use.", className="lg-small"),
         ])]
         if spec["view"] == "forecast":
+            body.append(html.Div("Forecast cells: every cell with >= 1 drop in the 28 days before the forecast origin, whatever the time "
+                                 "window (the forecast is for next week).", className="lg-small"))
             body.append(html.Div([html.Span("◉", className="ring-key"), " ring = r7 cell expected to rise next week "
-                                  "(forecast >= 1.25x its recent level); hover for the drivers, click to open it"], className="lg-small"))
+                                  "(forecast >= 1.25x its recent level and >= 5 drops above it); hover for the drivers, click to open it"],
+                                 className="lg-small"))
     elif t == "cat":
         body = [html.Div(className="cat", children=[_sw(c, " " + l) for c, l in spec["items"]])]
     elif t == "diverging":
@@ -193,10 +197,14 @@ def forecast_context(store: Store, cell: int, res: int) -> list:
     p, lo, hi = float(r["pred"][0]), float(r["lo"][0]), float(r["hi"][0])
     rd = r.row(0, named=True)
     cov = (store.models.get("model_card") or {}).get("hotspot", {}).get("results", {}).get("LightGBM Poisson (+conformal 80 %)", {}).get("PI80_coverage")
-    out = [html.Div(f"Forecast in context · last 12 usable weeks and {hz}", className="mini-t"),
-           dcc.Graph(figure=F.forecast_context_figure(ws, p, lo, hi), config=CFG),
-           html.Div(f"LightGBM forecast {p:,.0f} drops, 80 % interval {lo:,.0f}-{hi:,.0f} (conformal"
-                    + (f"; {cov * 100:.0f} % of cell-weeks inside it on the March 2024 test weeks, a marginal rate)." if cov else ")."), className="lg-small")]
+    rec = track_record(store, cell, res)
+    out = [html.Div(f"Forecast in context · last 12 usable weeks, the 4 test weeks and {hz}", className="mini-t"),
+           dcc.Graph(figure=F.forecast_context_figure(ws, p, lo, hi, rec), config=CFG),
+           html.Div(f"LightGBM forecast {p:,.0f} drops, 80 % interval {lo:,.0f}-{hi:,.0f}"
+                    + (f" ({cov * 100:.0f} % of all cell-weeks fell inside their interval on the March 2024 test weeks: a rate over "
+                       "all cells, not a promise for this one)." if cov else "."), className="lg-small")]
+    if rec:
+        out.append(html.Div([html.B("This cell's own track record: "), _record_text(rec)], className="lg-small"))
     if rd.get("naive") is not None:
         out.append(html.Div(f"Its recent level (28-day rate x 7) is {rd['naive']:,.0f} drops"
                             + (": the model expects a rise (on the list 'Expected to rise next week' in the AI tab)." if rd.get("worsen") else "."),
@@ -204,7 +212,44 @@ def forecast_context(store: Store, cell: int, res: int) -> list:
     if rd.get("why"):
         out.append(html.Div([html.B("Why this forecast: "), f"{rd['why']} (SHAP contributions of the two strongest features: "
                              "each multiplies the forecast relative to an average cell)."], className="lg-small"))
+    act = decision(rd, rec)
+    if act:
+        out.append(html.Div([html.B(act[0] + " "), act[1]], className="lg-small decision " + act[2]))
     return out
+
+
+def track_record(store: Store, cell: int, res: int) -> list[dict]:
+    """The cell's forecasts on the March 2024 test weeks (made one week ahead) against what happened."""
+    bt = store.models.get("hotspot_backtest")
+    if bt is None or res not in (5, 6, 7):
+        return []
+    rows = bt.filter((pl.col("res") == res) & (pl.col("cell") == cell)).sort("origin").to_dicts()
+    return [{"week": r["origin"] + timedelta(days=1), "actual": float(r["actual"]), "pred": float(r["pred"]),
+             "lo": float(r["lo"]), "hi": float(r["hi"])} for r in rows]
+
+
+def _record_text(rec: list[dict]) -> str:
+    inside = sum(r["lo"] <= r["actual"] <= r["hi"] for r in rec)
+    below = sum(r["actual"] < r["lo"] for r in rec)
+    above = sum(r["actual"] > r["hi"] for r in rec)
+    lean = (" - the model over-forecast it" if below > above else " - the model under-forecast it" if above > below else "") if inside < len(rec) else ""
+    miss = ", ".join(x for x in (f"{below} below" if below else "", f"{above} above" if above else "") if x)
+    return (f"{inside} of {len(rec)} test weeks inside their 80 % interval" + (f" ({miss}{lean})" if miss else "")
+            + ". Bars of the test weeks: grey = inside, blue = below, red = above.")
+
+
+def decision(rd: dict, rec: list[dict]) -> tuple[str, str, str] | None:
+    """A transparent decision rule (not a model): the early-warning flag, read through this cell's own track record."""
+    if not rd.get("worsen"):
+        return None
+    inside = sum(r["lo"] <= r["actual"] <= r["hi"] for r in rec)
+    hi = rd["hi"]
+    if rec and inside >= 3:
+        return ("Suggested action: plan a field check.", f"It is flagged to rise and its interval held in {inside} of {len(rec)} test weeks "
+                                                          f"here. Rule: flagged + record >= 3 of 4.", "act")
+    why = (f"its interval held in only {inside} of {len(rec)} test weeks here" if rec else "it has no test-week record")
+    return ("Suggested action: watch, do not dispatch yet.", f"It is flagged to rise, but {why}. Escalate if next week's count exceeds "
+                                                             f"{hi:,.0f} (the top of its 80 % interval). Rule: flagged + record < 3 of 4.", "watch")
 
 
 def place_findings(store: Store, cell: int, res: int) -> list:
@@ -232,7 +277,8 @@ def place_findings(store: Store, cell: int, res: int) -> list:
     return [html.Div(f"Discoveries here ({near.height})", className="mini-t"), *rows]
 
 
-def inspector(store: Store, cell: int, res: int, w: Window, seg: dict | None = None, finding: dict | None = None) -> html.Div:
+def inspector(store: Store, cell: int, res: int, w: Window, seg: dict | None = None, finding: dict | None = None,
+              model_first: bool = False) -> html.Div:
     ev = store.cell_events(cell, res, w)
     metrics = store.cell_metrics(res, w).filter(pl.col("cell") == cell)
     lat, lon = h3.cell_to_latlng(h3.int_to_str(cell))
@@ -268,12 +314,13 @@ def inspector(store: Store, cell: int, res: int, w: Window, seg: dict | None = N
         daily = store.cubes[res].filter(pl.col("cell") == cell).select("day", "n").sort("day")
     else:
         daily = store.cell_events(cell, res, store.full_window()).group_by("day").agg(pl.len().alias("n")).sort("day")
+    fc = forecast_context(store, cell, res)
     return html.Div([
-        head, badges,
+        head, *(fc if model_first else []), badges,      # on a model view the forecast, its record and the action come first
         html.Ul([html.Li(s) for s in insight(m)], className="insight"),
         grid,
         *place_findings(store, cell, res),
-        *forecast_context(store, cell, res),
+        *([] if model_first else fc),
         html.Div("Drops per day, whole history (window shaded)", className="mini-t"),
         dcc.Graph(figure=F.cell_daily_figure(daily, w.start, w.end), config=CFG),
         html.Div("When: weekday x hour of drop start (window)", className="mini-t"),
@@ -337,7 +384,7 @@ def headlines(store: Store) -> html.Div:
     if fc is not None and "worsen" in fc.columns and chk.get("flagged"):
         n_rise = int(fc.filter((pl.col("res") == 7) & pl.col("worsen")).height)
         items.append(("hl-rise", "Show", f"{n_rise}", " ai", "hotspots expected to rise next week",
-                      f"r7 cells, {hs.get('horizon', 'next week')}: forecast >= 1.25x their recent level · on the March 2024 test weeks "
+                      f"r7 cells, {hs.get('horizon', 'next week')}: forecast >= 1.25x their recent level (+5 drops) · on the March 2024 test weeks "
                       f"{chk['rose'] * 100:.0f} % of flagged cell-weeks rose, "
                       f"vs {chk['base_rose'] * 100:.0f} % of unflagged ones at a similar level", None))
     res = hs.get("results", {})
@@ -670,6 +717,50 @@ def _verdict(f: dict, ce: dict, up: bool) -> html.Div:
     return html.Div([html.Span(icon[k] + t, className="vchip " + k) for k, t in chips], className="verdict")
 
 
+def drill_info(store: Store, f: dict) -> dict | None:
+    """The r7 cell (~5 km2) that carries most of a discovery's net change, with its forecast, track record and suggested action."""
+    from datetime import date as _d
+    res = int(f["res"])
+    if res >= 7:
+        return None
+    dr = store.drill(h3.str_to_int(f["cell_s"]), res, _d.fromisoformat(f["prev"]), _d.fromisoformat(f["week"]))
+    if dr.is_empty() or dr["part"][0] is None or dr["part"][0] < 0.4:
+        return None
+    top = dr.row(0, named=True)
+    c7 = int(top["cell"])
+    out = {"cell": c7, "cell_s": h3.int_to_str(c7), "n_prev": int(top["n_prev"]), "n_now": int(top["n_now"]), "part": float(top["part"]),
+           "n_cells": dr.height, "fc": None, "rec": track_record(store, c7, 7), "act": None}
+    fc = store.models.get("hotspot_forecast")
+    if fc is not None:
+        r = fc.filter((pl.col("res") == 7) & (pl.col("cell") == c7))
+        if r.height:
+            out["fc"] = r.row(0, named=True)
+            out["act"] = decision(out["fc"], out["rec"])
+    return out
+
+
+def drill_block(store: Store, f: dict) -> list:
+    d = drill_info(store, f)
+    if not d:
+        return []
+    up = f["direction"] == "up"
+    kids = [html.Div([html.B("Where exactly (r7, ~5 km2): "),
+                      f"one of its {d['n_cells']} r7 cells carries {d['part'] * 100:.1f} % of the net {'increase' if up else 'fall'}: "
+                      f"{d['n_prev']:,} → {d['n_now']:,} drops."], className="lg-small")]
+    fc = d["fc"]
+    if fc is not None:
+        bits = [f"next week's forecast {fc['pred']:,.0f} drops (80 % {fc['lo']:,.0f}-{fc['hi']:,.0f}) vs a recent level of {fc['naive']:,.0f}"
+                + (", on the list of cells expected to rise" if fc.get("worsen") else "")]
+        if d["rec"]:
+            bits.append("its own test-week record: " + _record_text(d["rec"]).split(". Bars")[0])
+        kids.append(html.Div([html.B("Then what? "), "; ".join(bits) + ". ",
+                              html.Button("Open it in the forecast →", id={"type": "drill-go", "index": d["cell_s"]}, className="btn small")],
+                             className="lg-small"))
+        if d["act"]:
+            kids.append(html.Div([html.B(d["act"][0] + " "), d["act"][1]], className="lg-small decision " + d["act"][2]))
+    return kids
+
+
 def finding_card(store: Store, f: dict) -> html.Div:
     """The investigation of one discovery: what changed, how unusual, where exactly, what happened next, how far to trust it."""
     from datetime import date as _d
@@ -724,6 +815,7 @@ def finding_card(store: Store, f: dict) -> html.Div:
         kids = [html.Div([html.B("Where exactly: "), f"{(f.get('child_share') or 0) * 100:.0f} % of the excess comes from one r6 cell (~36 km2). ",
                           html.Button("Go to it", id={"type": "disc-child", "index": int(f["rank"])}, className="btn small")],
                          className="lg-small")]
+    kids += drill_block(store, f)
     return html.Div(className="finding-card " + f["direction"], children=[
         html.Div([html.Span(f"Investigation · discovery #{f['rank']} · {f['place']}"),
                   html.Button("↓ Export case", id={"type": "case-export", "index": 0}, className="btn small case-export",

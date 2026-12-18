@@ -129,7 +129,7 @@ def stage_anomaly() -> dict:
     anom_cells = pl.concat(out)
     anom_cells = anom_cells.with_columns(pl.Series("extra", [f"<br>Anomaly model: {a:,} of {b:,} scored drops flagged" for a, b in
                                                              zip(anom_cells["n_anom"].to_list(), anom_cells["n_scored"].to_list())]))
-    anom_cells.select("res", "cell", "anom_share", "extra").write_parquet(MODELS_DIR / "anomaly_cells.parquet")
+    anom_cells.select("res", "cell", "anom_share", "extra").sort("res", "cell").write_parquet(MODELS_DIR / "anomaly_cells.parquet")   # stable order
 
     topdf = pl.concat(top).sort("score", descending=True).head(60)
     med = {f: float(np.median(X[:, i])) for i, f in enumerate(ANOM_FEATS)}
