@@ -564,14 +564,19 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
         rise = panels.rise_list(STORE, k=1000)
         if rise:
             hov = [f"<b>Expected to rise next week</b> · {r['place']}<br>recent level {r['naive']:,.0f} → forecast {r['pred']:,.0f} "
-                   f"(80 %: {r['lo']:,.0f}-{r['hi']:,.0f})<br>why: {r.get('why') or '-'}<br><i>click to open the cell</i>" for r in rise]
+                   f"(80 %: {r['lo']:,.0f}-{r['hi']:,.0f})<br>why: {r.get('why') or '-'}"
+                   f"<br>its record: {r['inside']} of {r['n_rec']} test weeks inside its interval → "
+                   + ("<b>plan a field check</b>" if r.get("action") == "act" else "<b>watch</b>, escalate above " + f"{r['hi']:,.0f}")
+                   + "<br><i>click to open the cell</i>" for r in rise]
             lat, lon = [r["lat"] for r in rise], [r["lon"] for r in rise]
-            fig.add_trace(go.Scattermap(lat=lat, lon=lon, mode="markers", marker=dict(size=17, color=P.INK), hoverinfo="skip",
+            ring = [P.INK if r.get("action") == "act" else "#1b64be" for r in rise]   # dark = plan a field check, blue = watch
+            fig.add_trace(go.Scattermap(lat=lat, lon=lon, mode="markers", marker=dict(size=17, color=ring), hoverinfo="skip",
                                         name="expected to rise (ring)", showlegend=False))
             fig.add_trace(go.Scattermap(lat=lat, lon=lon, mode="markers", marker=dict(size=10, color="white"),
                                         customdata=[["rise", r["cell_s"]] for r in rise], hovertext=hov, hoverinfo="text",
                                         name=f"expected to rise next week ({len(rise)})", showlegend=False))
-            note += f" · rings = the {len(rise)} r7 cells expected to rise next week (forecast >= 1.25x their recent level and >= 5 drops above it)"
+            note += (f" · rings = the {len(rise)} r7 cells expected to rise next week (forecast >= 1.25x their recent level and >= 5 drops above it): "
+                     "dark = plan a field check, blue = watch (the cell's own test-week record)")
     if STORE.usable_days(w).len() == 0 and view not in ("forecast", "anomaly", "trajectory", "backtest"):   # model maps ignore the window
         overlay = "<b>NO DATA in this window</b><br>missing files or logging outage:<br>blank here is not good coverage"
     if overlay:

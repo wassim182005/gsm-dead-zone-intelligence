@@ -72,7 +72,10 @@ and of **how much we actually know** about each place and hour.
     otherwise *watch* and escalate above the top of the interval. The Oran case card drills down to the
     r7 cell behind 83.5 % of the spike (432 → 2,613 drops): it is flagged to rise, but its interval held
     in only 1 of 4 test weeks (3 below: over-forecast), so the action is *watch*, not dispatch.
-    Coverage (86 %) is a rate over cells, not a promise for one, and the dashboard says so.
+    Coverage (86 %) is a rate over cells, not a promise for one, and the dashboard says so. Read this
+    way, the 33 flagged cells split into **16 to check and 17 to watch** (dark and blue rings); 14 of the
+    17 were mostly over-forecast in the test weeks, so for them the flag partly reflects the model
+    expecting an older, higher level to come back.
   - National fan chart, with its holiday adjustment plotted: a holiday on a workday or a Saturday cuts
     drops to 6–26 % of a normal day.
   - Isolation-Forest anomaly map.
@@ -148,7 +151,7 @@ python -m pytest -q
 ```
 
 **Before a demo**, with the dashboard running, drive every callback once (all time windows, map views,
-zoom levels, compare periods, selection, discoveries, tour and tabs; 56 checks in about a minute):
+zoom levels, compare periods, selection, discoveries, tour and tabs; 57 checks in about a minute):
 
 ```bash
 python scripts/smoke_dashboard.py

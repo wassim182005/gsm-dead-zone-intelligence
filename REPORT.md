@@ -55,7 +55,7 @@ Every number here was produced by the code in this repository (`reports/*.json`,
 - the national forecast's holiday adjustment, plotted;
 - a 7-step guided tour that resets every filter at each step.
 
-All of it is regression-tested: 21 unit tests, and 56 end-to-end checks of the running app, plus a
+All of it is regression-tested: 21 unit tests, and 57 end-to-end checks of the running app, plus a
 headless-Chrome pass.
 
 **Contents:**
@@ -852,8 +852,15 @@ acts on one. So every forecast cell (r5–r7) shows, under the map:
   below the interval in 3 of 4 weeks, so the model has been over-forecasting this cell. The rule
   therefore says *watch*, not dispatch. The 86 % overall coverage is a rate over cells, not a promise for
   one; the dashboard says so next to each cell's own record.
-- **Limits.** Four test weeks are a thin record for one cell (a 1-in-4 record can happen by chance to a
-  well-calibrated cell), so the rule only decides between *watch* and *field check*; it never hides the flag.
+- **The whole list, read this way.** Of the 33 flagged cells, **16** get *plan a field check* (dark ring)
+  and **17** *watch* (blue ring). 14 of the 17 were mostly *over*-forecast in the test weeks. Per-cell
+  records are uneven: 9.5 % of all r7 cells held their interval in at most 1 of 4 test weeks (2.7 %
+  expected if every cell were calibrated at 80 %), and 18 % of the flagged ones (6 of 33). The flag
+  concentrates on cells where the model departs from the recent level, so it is exactly where reading
+  each cell's own record matters.
+- **Limits.** Four test weeks are a thin record for one cell: a perfectly calibrated cell shows 1 of 4 or
+  worse about 3 % of the time, and 2 of 4 or worse 18 % of the time. So the rule only decides between
+  *watch* and *field check*; it never hides the flag.
 
 ### 4.2 National daily forecast (fan chart in the *AI* tab)
 
@@ -994,7 +1001,7 @@ step.
   | 23 | daily bars centred on midnight: a brush or window edge cut bars in half and could add a day | bars cover exactly their day (or hour); a ribbon drag keeps the days whose bar centre it covers (asserted) |
   | 24 | 'unseen', 'held-out', FDR and coverage wording broader than the method (independent review) | narrowed in the dashboard, README, REPORT and write-up |
 
-  In all, 56 checks drive 241 callbacks of the running app over HTTP. A headless-Chrome pass
+  In all, 57 checks drive 243 callbacks of the running app over HTTP. A headless-Chrome pass
   clicks through the same flows. One bug was found only in the real browser and is now asserted:
   64-bit ids inside the investigated finding rounded by JavaScript.
 - **Randomised robustness test** (`scripts/fuzz_dashboard.py [n] [seed]`). It draws random

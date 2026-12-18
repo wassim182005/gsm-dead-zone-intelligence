@@ -92,8 +92,9 @@ def legend(spec: dict, view: str) -> html.Div:
             body.append(html.Div("Forecast cells: every cell with >= 1 drop in the 28 days before the forecast origin, whatever the time "
                                  "window (the forecast is for next week).", className="lg-small"))
             body.append(html.Div([html.Span("◉", className="ring-key"), " ring = r7 cell expected to rise next week "
-                                  "(forecast >= 1.25x its recent level and >= 5 drops above it); hover for the drivers, click to open it"],
-                                 className="lg-small"))
+                                  "(forecast >= 1.25x its recent level and >= 5 drops above it): ", html.B("dark"), " = plan a field check, ",
+                                  html.B("blue", style={"color": "#1b64be"}), " = watch (its interval held in fewer than 3 of its 4 test weeks); "
+                                  "hover for the drivers, click to open it"], className="lg-small"))
     elif t == "cat":
         body = [html.Div(className="cat", children=[_sw(c, " " + l) for c, l in spec["items"]])]
     elif t == "diverging":
@@ -386,7 +387,9 @@ def headlines(store: Store) -> html.Div:
         items.append(("hl-rise", "Show", f"{n_rise}", " ai", "hotspots expected to rise next week",
                       f"r7 cells, {hs.get('horizon', 'next week')}: forecast >= 1.25x their recent level (+5 drops) · on the March 2024 test weeks "
                       f"{chk['rose'] * 100:.0f} % of flagged cell-weeks rose, "
-                      f"vs {chk['base_rose'] * 100:.0f} % of unflagged ones at a similar level", None))
+                      f"vs {chk['base_rose'] * 100:.0f} % of unflagged ones at a similar level"
+                      + (lambda sp: f" · by each cell's own record: {sp['act']} to check, {sp['watch']} to watch" if sp["n"] else "")(rise_split(store)),
+                      None))
     res = hs.get("results", {})
     lg, nv = res.get("LightGBM Poisson (+conformal 80 %)"), res.get("Naive: 28-day rate x 7")
     if lg and nv:
@@ -853,8 +856,22 @@ def rise_list(store: Store, k: int = 10) -> list[dict]:
     out = []
     for i, d in enumerate(w.to_dicts()):
         lat, lon = h3.cell_to_latlng(h3.int_to_str(int(d["cell"])))
-        out.append({**d, "i": i, "cell_s": h3.int_to_str(int(d["cell"])), "lat": lat, "lon": lon, "place": nearest_city(lat, lon)})
+        rec = track_record(store, int(d["cell"]), 7)
+        act = decision(d, rec)
+        out.append({**d, "i": i, "cell_s": h3.int_to_str(int(d["cell"])), "lat": lat, "lon": lon, "place": nearest_city(lat, lon),
+                    "action": act[2] if act else None, "inside": sum(r["lo"] <= r["actual"] <= r["hi"] for r in rec), "n_rec": len(rec),
+                    "over": sum(r["actual"] < r["lo"] for r in rec) > sum(r["actual"] > r["hi"] for r in rec)})
     return out
+
+
+def rise_split(store: Store) -> dict:
+    """The early-warning list read through each cell's own record: how many to check, how many to watch (and why)."""
+    if "rise_split" not in _CACHE:
+        rows = rise_list(store, k=10_000)
+        watch = [r for r in rows if r["action"] == "watch"]
+        _CACHE["rise_split"] = {"n": len(rows), "act": sum(r["action"] == "act" for r in rows), "watch": len(watch),
+                                "watch_over": sum(r["over"] for r in watch)}
+    return _CACHE["rise_split"]
 
 
 def _rise_section(store: Store, hs: dict) -> list:
@@ -883,7 +900,19 @@ def _rise_section(store: Store, hs: dict) -> list:
             html.P(f"Grey: the drops a normal week at the last 28 days' rate would bring. Blue: the forecast and its 80 % interval. "
                    f"Rule: {hs.get('rise_rule', 'forecast clearly above the recent level')}. Click a row to fly there; the map's "
                    "'AI: forecast' view rings every flagged cell.", className="lg-small"),
-            chart, html.P(trust, className="lg-small lg-hint")]
+            chart, html.P(trust, className="lg-small lg-hint"), *_split_note(store)]
+
+
+def _split_note(store: Store) -> list:
+    sp = rise_split(store)
+    if not sp["n"]:
+        return []
+    return [html.Div([html.B(f"Read through each cell's own record: {sp['act']} to check, {sp['watch']} to watch. "),
+                      f"A cell whose interval held in at least 3 of its 4 test weeks gets 'plan a field check' (dark ring); the others "
+                      f"'watch, escalate above the top of the interval' (blue ring). {sp['watch_over']} of the {sp['watch']} were mostly "
+                      "over-forecast in the test weeks: for them the flag partly reflects the model expecting an older, higher level to "
+                      "come back. A written rule, not a model; four weeks are a thin record for one cell (a well-calibrated cell shows "
+                      "1 of 4 or worse about 3 % of the time).", ], className="lg-small decision watch")]
 
 
 def _how(text: str) -> html.Details:

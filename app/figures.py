@@ -646,7 +646,8 @@ def rise_figure(rows: list[dict]) -> go.Figure:
     """'Expected to rise next week' as a dumbbell: each cell's recent level (grey) -> forecast (blue) with its 80 % interval.
     Largest expected rise on top; a click flies to the cell."""
     rows = rows[::-1]
-    y = [f"{r['i'] + 1} · {r['place']}" for r in rows]
+    tag = {"act": "check", "watch": "watch"}
+    y = [f"{r['i'] + 1} · {r['place']}" + (f" · {tag[r['action']]}" if r.get("action") in tag else "") for r in rows]
     fig = go.Figure()
     for r, yy in zip(rows, y):
         fig.add_trace(go.Scatter(x=[r["naive"], r["pred"]], y=[yy, yy], mode="lines", line=dict(color="#c9cdd3", width=2),
@@ -660,7 +661,10 @@ def rise_figure(rows: list[dict]) -> go.Figure:
                                           arrayminus=[r["pred"] - r["lo"] for r in rows], color="rgba(37,125,224,0.45)", thickness=5, width=0),
                              customdata=[r["i"] for r in rows],
                              hovertext=[f"<b>{r['place']}</b><br>forecast {r['pred']:,.0f} (80 %: {r['lo']:,.0f}-{r['hi']:,.0f}) vs recent "
-                                        f"{r['naive']:,.0f}<br>why: {r.get('why') or '-'}<br><i>click to fly there</i>" for r in rows],
+                                        f"{r['naive']:,.0f}<br>why: {r.get('why') or '-'}"
+                                        + (f"<br>its record: {r['inside']} of {r['n_rec']} test weeks inside its interval → "
+                                           + ("plan a field check" if r.get("action") == "act" else "watch") if r.get("n_rec") else "")
+                                        + "<br><i>click to fly there</i>" for r in rows],
                              hoverinfo="text"))
     base_layout(fig, 70 + 24 * len(rows), showlegend=True, clickmode="event")
     fig.update_layout(margin=dict(l=150, r=10, t=8, b=56), legend={**BOTTOM_LEGEND, "y": -0.12 if len(rows) > 6 else -0.3})

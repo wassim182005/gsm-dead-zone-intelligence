@@ -930,6 +930,23 @@ def _eligibility():
 
 check("AI eligibility: the forecast map ignores the time window", _eligibility)
 
+
+def _split():
+    import re as _re
+    r = call("map.figure", {**S, "view.value": "forecast", "mapstate.data": {"zoom": 6.1, "center": {"lat": 35.3, "lon": 3.0}}},
+             ("view.value",), "forecast rings by action")
+    rings = [t for t in r["map.figure"]["data"] if t.get("name") == "expected to rise (ring)"]
+    cols = (rings[0]["marker"]["color"] if rings else [])
+    n_dark, n_blue = sum(c != "#1b64be" for c in cols), sum(c == "#1b64be" for c in cols)
+    ai = texts(call("ai-body.children", {**S, "tabs.value": "ai"}, ("tabs.value",), "ai tab split"))
+    m = _re.search(r"(\d+) to check, (\d+) to watch", ai)
+    expect(m and int(m.group(1)) == n_dark and int(m.group(2)) == n_blue and n_dark + n_blue > 0,
+           f"AI split {m.group(0) if m else '?'} vs rings dark {n_dark} / blue {n_blue}")
+    return f"{n_dark + n_blue} rings: {n_dark} dark (field check) + {n_blue} blue (watch), same split in the AI tab"
+
+
+check("early-warning list split by each cell's own record", _split)
+
 # ---------------------------------------------------------------- report
 bad = [r for r in RESULTS if not r[0]]
 print(f"\n{len(RESULTS) - len(bad)}/{len(RESULTS)} checks passed · {len(TIMES)} callbacks · slowest:")
