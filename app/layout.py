@@ -93,12 +93,13 @@ def build(store) -> html.Div:
         dcc.Store(id="windowb", data=None),
         dcc.Store(id="drawn", data=None),
         dcc.Interval(id="player", interval=3000, disabled=True),       # 3 s a step: the map (~1.2 s to draw) stays on screen
+        html.A("Skip to the three questions", href="#inspector", className="skip"),
         # --- slim product header: brand, the seven KPIs, the window
         html.Header(className="top", children=[
             html.Img(src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 36'><polygon points='10,1 19,6 19,16 10,21 1,16 1,6' fill='%232a73c6'/><polygon points='30,1 39,6 39,16 30,21 21,16 21,6' fill='%23dc6b24'/><polygon points='20,15 29,20 29,30 20,35 11,30 11,20' fill='%23ffffff' fill-opacity='0.95'/><polygon points='20,17.5 27,21.5 27,29 20,33 13,29 13,21.5' fill='%2327341e'/></svg>", className="brand-mark", alt=""),
             html.Div(className="brand", children=[
-                html.Div(["GSM Dead-Zone ", html.Span("Intelligence", className="brand-x")], className="brand-t"),
-                html.Div(f"{total / 1e6:.1f} M weak-signal events · Algeria · Mar 2023 - Mar 2024", className="brand-s"),
+                html.H1("GSM Dead-Zone Intelligence", className="brand-t"),
+                html.Div(f"{total / 1e6:.1f} million weak-signal events across Algeria, March 2023 to March 2024", className="brand-s"),
             ]),
             html.Div(className="kpis", children=[
                 kpi("k-n", "Weak-signal events"), kpi("k-perday", "Per day"), kpi("k-outage", "Hours of weak signal"),
@@ -113,19 +114,14 @@ def build(store) -> html.Div:
                             title="Switch between this executive view and the complete analytical dashboard"),
             ]),
         ]),
-        html.Div(className="bias-strip", children=[
-            html.Span("i", className="bias-i"), html.B("What the data records: "),
-            "weak-signal events (signal below 30 %) from a vehicle fleet. ", html.B("Blank = no data"), ", never good coverage · ",
-            html.B("hatched = days without data"), " · figures are per day with data.",
-        ]),
         # --- one control row: time navigation first
         html.Div(className="controls", children=[
             html.Div(className="ctl", children=[html.Label("Time window"), html.Div(className="timebox", children=[
-                html.Button("◀", id="step-prev", className="btn small step", title="Previous period of the same length"),
+                html.Button("◀", id="step-prev", className="btn small step", title="Previous period of the same length", **{"aria-label": "Previous period"}),
                 dcc.Dropdown(id="preset", options=WINDOW_PRESETS, value="all", clearable=False, searchable=False,
                              maxHeight=330, className="preset-dd"),
-                html.Button("▶", id="step-next", className="btn small step", title="Next period of the same length"),
-                html.Button("⤢", id="zoom-out", className="btn small step", title="Zoom out: hour → day → week → month → whole history"),
+                html.Button("▶", id="step-next", className="btn small step", title="Next period of the same length", **{"aria-label": "Next period"}),
+                html.Button("⤢", id="zoom-out", className="btn small step", title="Zoom out: hour → day → week → month → whole history", **{"aria-label": "Zoom out in time"}),
                 html.Button("▶ Play", id="play", className="btn small play", title="Animate every linked view: week by week over the 13 months, "
                                                                           "or hour by hour / day by day when the window is an hour or a day"),
             ])]),
@@ -144,6 +140,17 @@ def build(store) -> html.Div:
             html.Button("🎬 Tour", id="tour-open", className="btn tour-btn", title="A guided 8-step demonstration. Keys: T tour (← → steps, Esc closes) · Space play/pause · ← → previous/next period · Z zoom out · R reset"),
             html.Button("Reset", id="reset", className="btn"),
         ]),
+        # the masthead's signal trace: the whole 13-month log, one bar per day, the period shown lit; click a day / drag a period
+        html.Div(className="ribbon", children=[
+            html.Div(className="rb-k", children=[html.B("13 months, day by day"), html.Span("Click a day or drag across a period")]),
+            dcc.Graph(id="ribbon", className="rb-g", config={"displayModeBar": False, "doubleClick": False}),
+            html.A("See the time story", href="#hist", className="rb-go", title="Jump to the history, the hourly zoom, the daily rhythm and the calendar"),
+        ]),
+        html.Div(className="bias-strip", children=[
+            html.Span("i", className="bias-i"), html.B("What the data records: "),
+            "weak-signal events (signal below 30 %) from a vehicle fleet. ", html.B("Blank = no data"), ", never good coverage · ",
+            html.B("hatched = days without data"), " · figures are per day with data.",
+        ]),
         # guided tour: an in-flow bar under the controls - it pushes the page down, it never covers the evidence
         html.Div(id="tour-box", className="tour", style={"display": "none"}, children=[
             html.Div(id="tour-text", className="tour-body"),
@@ -158,6 +165,7 @@ def build(store) -> html.Div:
             html.Div(className="leftcol", children=[
                 html.Div(className="card map-card", children=[
                     html.Div(className="map-toolbar", children=[
+                        html.Div("Where the signal fails", className="plate-t"),
                         dcc.Dropdown(id="view", options=MAP_VIEWS, value="bivariate", clearable=False, searchable=False, className="view-dd",
                                      maxHeight=360),
                         html.Button("Clear selection", id="clear", className="btn small"),
@@ -179,16 +187,10 @@ def build(store) -> html.Div:
                     # the viewport-relative height lives on a wrapper: a responsive dcc.Graph forces its own height to 100 %
                     html.Div(className="map-graph", children=dcc.Graph(id="map", config={**GRAPH_CFG, "scrollZoom": True, "responsive": True},
                                                                          style={"height": "100%"})),
-                    # the whole log on the first screen: one bar per day, the window in ink; click a day / drag a period
-                    html.Div(className="ribbon", children=[
-                        html.Div(className="rb-k", children=[html.B("History"), html.Span("click a day · drag a period")]),
-                        dcc.Graph(id="ribbon", className="rb-g", config={"displayModeBar": False, "doubleClick": False}),
-                        html.A("all timelines ↓", href="#hist", className="rb-go", title="Jump to the linked timelines, the hourly zoom and the calendar"),
-                    ]),
                     html.Div(id="map-caption", className="caption"),
                 ]),
                 html.Div(className="card hist-card", id="hist", children=[
-                    html.Div(className="exec-title", children="When does the signal fail? 13 months, day by day"),
+                    html.H2(className="exec-title", children="When does the signal fail? 13 months, day by day"),
                     html.P(INS["history"], className="exec-insight"),
                     html.Div(className="row-head", children=[
                         html.H3("History · brush to set the window (every view follows)"),
@@ -220,7 +222,7 @@ def build(store) -> html.Div:
         ]),
         html.Div(className="row2", children=[
             html.Div(className="card", children=[
-                html.Div(className="exec-title", children="Zoom in: hour by hour, down to each event"),
+                html.H2(className="exec-title", children="Zoom in: hour by hour, down to each event"),
                 html.P(INS["zoom"], className="exec-insight"),
                 html.Div(className="row-head", children=[
                     html.H3("Zoom · hours to single drops (split at hour & midnight)"),
@@ -230,7 +232,7 @@ def build(store) -> html.Div:
                 dcc.Loading(type="dot", delay_show=400, children=dcc.Graph(id="zoom", config=GRAPH_CFG)),
             ]),
             html.Div(className="card", children=[
-                html.Div(className="exec-title", children="What time of day?"),
+                html.H2(className="exec-title", children="What time of day?"),
                 html.P(INS["rhythm"], className="exec-insight"),
                 html.Div(className="row-head", children=[
                     html.H3("Daily rhythm"),
@@ -242,7 +244,7 @@ def build(store) -> html.Div:
             ]),
         ]),
         html.Div(className="card cal-card", children=[
-            html.Div(className="exec-title", children="Every hour of the year at a glance"),
+            html.H2(className="exec-title", children="Every hour of the year at a glance"),
             html.P(INS["calendar"], className="exec-insight"),
             html.Div(className="row-head", children=[
                 html.H3("Calendar: every hour of the 13-month log (click a day to open it)"),
@@ -251,7 +253,7 @@ def build(store) -> html.Div:
             ]),
             dcc.Graph(id="calendar", config=GRAPH_CFG),
         ]),
-        html.Footer("HAICK 2026 · Spatio-Temporal GSM Visualization · H3 hexagons (Uber H3, Apache-2.0) · basemap (c) OpenStreetMap contributors (c) CARTO"),
+        html.Footer("HAICK 2026, Spatio-Temporal GSM Visualization. Hexagons: Uber H3 (Apache-2.0). Basemap © OpenStreetMap contributors, © CARTO."),
     ])
     # colour-vision preview: Machado et al. (2009) simulation matrices as SVG filters (applied in linear RGB)
     cvd = dcc.Markdown(CVD_SVG, dangerously_allow_html=True, className="cvd-defs")

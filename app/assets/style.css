@@ -406,3 +406,152 @@ body.exec #overview .rangeselector, body.exec #calendar .gtitle { display:none; 
 body.exec .ex-back { display:inline-block; margin:0 0 8px; }
 body.exec .ins-head .ins-id { display:none; }
 body.exec .ins-head .ins-sub { font-size:16px; font-weight:700; color:var(--ink); }
+
+/* =====================================================================================================================
+   Design system v4 · "signal survey atlas" (branch secondary)
+   One bold element: the masthead is the time instrument (dates, period controls, the 13-month signal trace) in Survey
+   Night. Everything else is quiet: mist page, white plates, graphite type, DIN (Bahnschrift) for headings and numerals.
+   Data colours are the validated bivariate / sequential palettes, untouched: the chrome never competes with them.
+   ===================================================================================================================== */
+:root {
+  --night:#102a35; --night-2:#183c4b; --night-rule:#2c4f5f; --on-night:#e8f1f5; --on-night-2:#a9bcc4; --sky:#8cc0ff;
+  --mist:#eef2f3; --plate:#ffffff; --graphite:#2b3a42; --slate:#5d6d77; --rule:#d5dee2; --sig:#2a73c6; --rust:#b8501b;
+  --din: Bahnschrift, "DIN Alternate", "D-DIN", "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --text: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ink:var(--graphite); --ink2:var(--slate); --line:var(--rule); --page:var(--mist); --card:var(--plate); --blue:var(--sig);
+}
+body { background:var(--mist); color:var(--graphite); font-family:var(--text); font-size:13.5px; -webkit-font-smoothing:antialiased; }
+body h1, body h2, body h3, body .lg-title, body .mini-t, body .btn, body .tab, body .kpi-value, body .ex-num, body .ex-share,
+body .ex-lead b, body .wl-v { font-family:var(--din); }
+body h3 { font-weight:600; letter-spacing:.1px; color:var(--night); }
+body .kpi-value, body .ex-num, body .ex-share, body .ex-lead b, body .wl-v { font-variant-numeric:tabular-nums lining-nums; }
+
+/* ---------- the masthead: three bands of one instrument ---------- */
+body .top, body .controls, body .ribbon { background:var(--night); box-shadow:0 0 0 100vmax var(--night); clip-path:inset(0 -100vmax);
+  margin-left:-10px; margin-right:-10px; border:none; border-radius:0; }
+body .top { padding:12px 18px 6px; gap:22px; align-items:center; }
+body .brand-mark { width:34px; height:31px; margin-right:-10px; }
+body .brand-t { font-family:var(--din); font-size:21px; font-weight:600; letter-spacing:.2px; color:#fff; }
+body .brand-s { font-size:12px; color:var(--on-night-2); margin-top:1px; }
+body .top .window-label { text-align:left; min-width:0; max-width:none; padding-left:22px; border-left:1px solid var(--night-rule); }
+body .top .wl-k { font-family:var(--din); font-size:12px; color:var(--on-night-2); text-transform:none; letter-spacing:.2px; font-weight:400; }
+body .top .wl-v { font-size:20px; font-weight:600; color:#fff; letter-spacing:.2px; line-height:1.15; white-space:nowrap; }
+body .top .kpi-label { text-transform:none; letter-spacing:.1px; font-family:var(--din); font-weight:400; font-size:11px; color:var(--on-night-2); }
+body .top .kpi { background:var(--night-2); border-color:var(--night-rule); border-radius:3px; }
+.exec-tagline { color:var(--on-night-2); font-size:13.5px; }
+body .exec-story { background:var(--sig); border:1px solid var(--sig); color:#fff; font-weight:600; font-size:14px; padding:8px 16px; border-radius:4px; }
+body .exec-story:hover { background:#3b85da; border-color:#3b85da; color:#fff; }
+body .exec-explore { background:transparent; color:var(--on-night); border:1px solid var(--night-rule); font-size:13.5px; padding:8px 14px; border-radius:4px; }
+body .exec-explore:hover { background:var(--night-2); border-color:var(--sky); color:#fff; }
+body .controls { padding:4px 18px 4px; gap:16px; align-items:center; }
+body .controls .ctl { min-width:0; }
+body .controls .ctl > label { display:none; }
+body .controls .btn { background:transparent; color:var(--on-night); border:1px solid var(--night-rule); border-radius:4px; }
+body .controls .btn:hover { background:var(--night-2); border-color:var(--sky); color:#fff; }
+body .controls .btn.play { border-color:var(--sky); color:var(--sky); }
+body .controls .preset-dd { min-width:290px; }
+body .controls .pop-sum { color:var(--on-night); }
+body .ribbon { padding:2px 18px 10px; gap:16px; margin-bottom:14px; align-items:center; }
+body .rb-k b { font-family:var(--din); font-size:14px; font-weight:600; letter-spacing:.2px; text-transform:none; color:#fff; }
+body .rb-k span { font-size:11.5px; color:var(--on-night-2); }
+body .rb-g { height:58px; }
+body .rb-go { font-family:var(--din); font-size:13px; color:var(--sky); }
+/* the one orchestrated moment: the trace sweeps in once, left to right, as the page opens */
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.swept) .rb-g .main-svg { animation:trace-sweep 1.2s cubic-bezier(.2,.7,.2,1) .15s both; }
+}
+@keyframes trace-sweep { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
+body .bias-strip { margin-top:0; }
+
+/* ---------- plates: the map is the hero plate, the brief is a sheet beside it ---------- */
+body .card { border:none; border-radius:4px; box-shadow:0 0 0 1px rgba(16,42,53,.06); }
+body .map-card { padding:8px 10px 10px; }
+.plate-t { display:none; }
+body.exec .plate-t { display:block; font-family:var(--din); font-size:17px; font-weight:600; color:var(--night); letter-spacing:.1px; margin-right:auto; }
+body .map-toolbar { margin-bottom:8px; }
+body .map-toolbar .btn { background:var(--plate); border-color:var(--rule); color:var(--graphite); }
+body .side { border-radius:4px; }
+body.exec .side { padding:16px 20px 18px; }
+body .lg-title { font-size:15px; font-weight:600; color:var(--night); }
+body.exec .map-graph { height:calc(100vh - 292px); min-height:380px; }
+body.exec .tour[style*="flex"] ~ .main .map-graph { height:calc(100vh - 372px); }
+
+/* ---------- the brief: where, how serious, what next (a true sequence: numerals earn their place) ---------- */
+body .exec-panel { gap:16px; }
+body .ex-block { border-top:1px solid var(--rule); padding-top:14px; }
+body .ex-q { display:flex; align-items:baseline; gap:10px; font-family:var(--din); font-size:18px; font-weight:600; text-transform:none;
+  letter-spacing:.1px; color:var(--night); margin-bottom:8px; }
+.ex-qn { font-family:var(--din); font-size:30px; font-weight:300; line-height:.75; color:var(--sig); min-width:16px; font-variant-numeric:lining-nums; }
+body .ex-lead { font-size:14.5px; color:var(--graphite); }
+body .ex-lead b { font-size:22px; font-weight:600; color:var(--rust); }
+body .ex-rank { background:transparent; color:var(--night); border:1.5px solid var(--night); font-family:var(--din); font-weight:600; }
+body .ex-place { font-size:14px; font-weight:600; color:var(--night); }
+body .ex-bar { height:4px; background:#e6ecef; border-radius:0; }
+body .ex-bar span { background:var(--rust); border-radius:0; }
+body .ex-share { font-size:17px; font-weight:600; color:var(--night); }
+body .ex-fact { grid-template-columns:96px 1fr; font-size:13.5px; color:var(--graphite); padding:4px 0; }
+body .ex-num { font-size:26px; font-weight:600; color:var(--night); letter-spacing:0; }
+body .ex-num.up { color:var(--rust); }
+body .ex-next { background:transparent; border:none; border-top:1px solid var(--rule); border-radius:0; padding:14px 0 0; }
+body .ex-step { background:var(--night); color:#fff; border-radius:3px; font-family:var(--din); font-weight:600; }
+body .ex-act { font-size:13.5px; color:var(--graphite); }
+body .ex-act b { color:var(--night); }
+body .ex-period { background:var(--mist); border:none; border-left:3px solid var(--sig); border-radius:0 4px 4px 0; padding:8px 12px; }
+body .ex-pk { font-family:var(--din); font-size:12.5px; font-weight:400; letter-spacing:.1px; text-transform:none; color:var(--slate); }
+body .ex-period b { display:block; font-family:var(--din); font-size:19px; font-weight:600; color:var(--night); }
+body .ex-pd { display:block; color:var(--slate); font-size:12.5px; }
+
+/* ---------- the time story below the map: chapters, not cards ---------- */
+body.exec .hist-card, body.exec .row2 > .card, body.exec .cal-card { padding:22px 26px 14px; margin-top:16px; }
+body.exec .row2 { gap:16px; }
+body.exec .exec-title { font-family:var(--din); font-size:23px; font-weight:600; letter-spacing:.1px; color:var(--night); margin:0 0 6px; }
+body.exec .exec-insight { font-size:14.5px; line-height:1.55; color:var(--graphite); max-width:75ch; margin:0 0 10px; }
+body footer { font-size:12px; color:var(--slate); text-align:left; padding:18px 4px 0; }
+
+/* ---------- controls and focus: visible, consistent, accessible ---------- */
+body .btn { border-radius:4px; font-size:13px; letter-spacing:.1px; }
+body .btn:focus-visible, body a:focus-visible, body summary:focus-visible { outline:2px solid var(--sig); outline-offset:2px; }
+body .top .btn:focus-visible, body .controls .btn:focus-visible, body .ribbon a:focus-visible { outline-color:var(--sky); }
+@media (max-width: 1100px) {
+  body .top .window-label { border-left:none; padding-left:0; }
+  body .controls .preset-dd { min-width:220px; }
+  body .rb-k { display:none; }
+}
+/* v4 refinements: one continuous band; header actions never wrap (the brief already states the promise) */
+body .top, body .controls { margin-top:0; margin-bottom:0; }
+body .exec-tagline { display:none; }
+body .exec-head .btn { white-space:nowrap; }
+body .ribbon { margin-top:0; }
+body .top { justify-content:flex-start; }
+/* the story: a caption sheet under the instrument, ruled in signal blue (not a second dark bar) */
+body .tour { background:var(--plate); color:var(--graphite); border-radius:0 4px 4px 0; border-left:4px solid var(--sig);
+  box-shadow:0 0 0 1px rgba(16,42,53,.08); margin:0 0 12px; padding:12px 16px; }
+body .tour-k { text-transform:none; letter-spacing:.1px; font-family:var(--din); font-size:12.5px; color:var(--sig); }
+body .tour-t { font-family:var(--din); font-size:18px; font-weight:600; color:var(--night); }
+body .tour p { color:var(--graphite); font-size:13.5px; }
+body .tour .btn { background:var(--plate); color:var(--graphite); border-color:var(--rule); }
+body .tour .btn:hover { background:#e6eef1; border-color:var(--sig); }
+body .tour .btn.tour-next { background:var(--sig); border-color:var(--sig); color:#fff; }
+/* the full analytical header: the seven KPIs get the width they need */
+body:not(.exec) .brand-s { white-space:normal; max-width:240px; }
+body:not(.exec) .top .window-label { padding-left:14px; max-width:210px; }
+body:not(.exec) .top .wl-v { font-size:15px; white-space:normal; }
+body .controls .pop-sum { color:var(--graphite); }
+@media (max-width: 700px) {
+  body .brand-s { white-space:normal; }
+  body .top { padding:10px 14px 6px; }
+  body .controls, body .controls .timebox { flex-wrap:wrap; }
+  body .controls .preset-dd { min-width:0; flex:1 1 180px; }
+  body .rb-g .xtick text, body .rb-go { display:none; }
+}
+body .tour b, body .tour p b, body .tour strong { color:var(--night); }
+body.present .tour-body p, body.present .tour p { color:var(--graphite); } body.present .tour-body p b, body.present .tour b { color:var(--night); }
+body .controls .btn, body .exec-explore { border-color:#5f7a86; }   /* 3.3:1 on Survey Night (WCAG 1.4.11) */
+/* guideline pass (web-design-guidelines + accessibility): headings, anchors under the sticky masthead, skip link, touch */
+html { scroll-padding-top:86px; }
+body h1.brand-t { margin:0; line-height:1.2; }
+body h2.exec-title, body .ex-q, body .tour-t, body .plate-t { text-wrap:balance; }
+body .btn, body .rb-go, body .skip { touch-action:manipulation; -webkit-tap-highlight-color:rgba(42,115,198,.18); }
+.skip { position:absolute; left:12px; top:-60px; z-index:100; background:#fff; color:var(--night); font-family:var(--din); font-size:14px;
+  padding:8px 14px; border-radius:4px; text-decoration:none; box-shadow:0 0 0 2px var(--sig); }
+.skip:focus { top:10px; }

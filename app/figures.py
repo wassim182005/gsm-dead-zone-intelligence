@@ -338,7 +338,7 @@ def ribbon_figure(days: pl.DataFrame, start: datetime, end: datetime) -> go.Figu
     ok = d.filter(pl.col("day_type") != "no_data").with_columns(inside.alias("in"))
     ymax = float(ok["n"].max() or 1)
     fig = go.Figure()
-    for flag, color, name in ((False, "#cfd6de", "day outside the window"), (True, "#34495e", "day in the window")):
+    for flag, color, name in ((False, "#5f7a86", "day outside the period"), (True, "#e8f1f5", "day in the period")):
         part = ok.filter(pl.col("in") == flag)
         if part.height:
             fig.add_trace(go.Bar(x=part["xc"], y=part["n"], marker=dict(color=color, line=dict(width=0)), name=name,
@@ -347,19 +347,19 @@ def ribbon_figure(days: pl.DataFrame, start: datetime, end: datetime) -> go.Figu
     if nd.height:
         fig.add_trace(go.Bar(x=nd["xc"], y=[ymax] * nd.height, name="no data",
                              marker=dict(color="rgba(0,0,0,0)", line=dict(width=0),
-                                         pattern=dict(shape="/", fgcolor=P.NODATA, bgcolor="rgba(0,0,0,0)", size=5, solidity=0.4)),
+                                         pattern=dict(shape="/", fgcolor="#6f8792", bgcolor="rgba(0,0,0,0)", size=5, solidity=0.4)),
                              customdata=nd["logging"], hovertemplate="%{x|%a %d %b %Y}: <b>NO DATA</b> (%{customdata}), not zero drops<extra></extra>"))
-    fig.add_vrect(x0=start, x1=end, fillcolor=P.BLUE, opacity=0.13, line=dict(width=1.5, color=P.BLUE), layer="below")
+    fig.add_vrect(x0=start, x1=end, fillcolor="#8cc0ff", opacity=0.18, line=dict(width=1.5, color="#8cc0ff"), layer="below")
     if end - start <= timedelta(days=7):         # a day or a week is a hairline on 13 months: mark it so it is seen
         mid = start + (end - start) / 2
-        fig.add_shape(type="line", x0=mid, x1=mid, y0=0, y1=1, yref="paper", line=dict(color=P.BLUE, width=3))
+        fig.add_shape(type="line", x0=mid, x1=mid, y0=0, y1=1, yref="paper", line=dict(color="#8cc0ff", width=3))
         fig.add_trace(go.Scatter(x=[mid], y=[ymax * 1.02], mode="markers", hoverinfo="skip", showlegend=False,
-                                 marker=dict(symbol="triangle-down", size=9, color=P.BLUE, line=dict(width=1, color="white"))))
-    fig.update_layout(height=46, margin=dict(l=4, r=4, t=2, b=14), barmode="overlay", bargap=0.08, showlegend=False,
+                                 marker=dict(symbol="triangle-down", size=10, color="#8cc0ff", line=dict(width=1, color="#102a35"))))
+    fig.update_layout(height=58, margin=dict(l=4, r=4, t=4, b=16), barmode="overlay", bargap=0.08, showlegend=False,
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", dragmode="select", selectdirection="h",
-                      hoverlabel=dict(font=dict(family=P.FONT, size=12)), font=dict(family=P.FONT, size=9, color=P.INK_2))
+                      hoverlabel=dict(font=dict(family=P.FONT, size=12)), font=dict(family=P.FONT, size=10, color="#b9c8cf"))
     fig.update_xaxes(type="date", showgrid=False, tickformat="%b %y", dtick="M1", ticklabelmode="period", ticks="",
-                     tickfont=dict(size=9, color=P.INK_2), fixedrange=True, linecolor=P.AXIS,
+                     tickfont=dict(size=10.5, color="#b9c8cf"), fixedrange=True, linecolor="#3a5260",
                      range=[datetime.combine(days["day"].min(), datetime.min.time()),
                             datetime.combine(days["day"].max(), datetime.min.time()) + timedelta(days=1)])
     fig.update_yaxes(visible=False, fixedrange=True, range=[0, ymax * 1.04])

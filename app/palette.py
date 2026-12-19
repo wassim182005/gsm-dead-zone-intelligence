@@ -11,12 +11,12 @@ Built from the validated reference palette of the dataviz method:
 """
 from __future__ import annotations
 
-INK = "#191919"
-INK_2 = "#666666"
-GRID = "#e7e7e7"
-AXIS = "#c2c2c2"
+INK = "#2b3a42"
+INK_2 = "#5d6d77"
+GRID = "#e3e9ec"
+AXIS = "#b9c6cc"
 SURFACE = "#ffffff"
-PAGE = "#f6f6f4"
+PAGE = "#eef2f3"
 NODATA = "#bdbdbd"          # hatched "no data" bars / cells
 SPARSE = "#e4e4e4"
 OCCASIONAL = "#c9c9c9"
@@ -55,7 +55,7 @@ EVIDENCE_COLORS = {
 DAYTYPE_COLORS = {"workday": "#519ced", "weekend": "#9dc8f7", "holiday_like": ORANGE}
 MOB_COLORS = {"stationary": AQUA, "mobile": VIOLET, "unknown": "#a6a6a6"}
 
-FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+FONT = 'Bahnschrift, "DIN Alternate", "D-DIN", "Barlow Semi Condensed", "Segoe UI", system-ui, sans-serif'
 
 
 def discrete_scale(colors: list[str]) -> list[list]:

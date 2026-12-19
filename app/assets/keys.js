@@ -23,6 +23,7 @@
     window.dispatchEvent(new Event("resize"));
   }
   document.body ? document.body.classList.add("exec") : document.addEventListener("DOMContentLoaded", function () { document.body.classList.add("exec"); });
+  setTimeout(function () { document.body && document.body.classList.add("swept"); }, 4500);   // the trace sweeps in once, never again
   document.addEventListener("click", function (e) {
     var b = e.target && e.target.closest && e.target.closest("#present");
     if (b) { togglePresent(); e.preventDefault(); }

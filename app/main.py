@@ -329,7 +329,7 @@ def filter_summary(hours, daytypes, mob):
               State("window", "data"), State("hours", "value"), State("daytypes", "value"), State("mob", "value"))
 def window_label(_drawn, wd, hours, daytypes, mob):
     w = window_of(wd, hours, daytypes, mob)
-    bits = [html.Div("Window", className="wl-k"), html.Div(fmt_window(w), className="wl-v")]
+    bits = [html.Div("Period shown", className="wl-k"), html.Div(fmt_window(w), className="wl-v")]
     extra = []
     if tuple(hours) != (0, 24):
         extra.append(f"{hours[0]:02d}:00-{hours[1]:02d}:00")

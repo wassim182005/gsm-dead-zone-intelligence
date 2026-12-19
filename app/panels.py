@@ -460,7 +460,7 @@ def exec_panel(store: Store, w: Window | None = None) -> html.Div:
         span = f"{w.start:%a %d %b %Y}" if w.start.date() == d1.date() else f"{w.start:%d %b %Y} - {d1:%d %b %Y}"
         blocks.append(html.Div(className="ex-period", children=[
             html.Span("Selected period", className="ex-pk"), html.B(span),
-            html.Span(f" · {k['usable_days']} day{'s' if k['usable_days'] != 1 else ''} with data", className="ex-pd")]))
+            html.Span(f"{k['usable_days']} day{'s' if k['usable_days'] != 1 else ''} with data", className="ex-pd")]))
     # 1. where
     rows = []
     for r in z.head(5).iter_rows(named=True):
@@ -473,7 +473,7 @@ def exec_panel(store: Store, w: Window | None = None) -> html.Div:
             html.Button("Show", id={"type": "ex-zone", "index": int(r["prio"])}, className="btn small")]))
     top5 = z.head(5)["deg_h_day"].sum() / nat * 100 if not z.is_empty() else 0
     blocks.append(html.Div(className="ex-block", children=[
-        html.Div("1 · Where are the biggest problems?", className="ex-q"),
+        html.Div([html.Span("1", className="ex-qn"), html.Span("Where are the biggest problems?")], className="ex-q"),
         html.Div([html.B(f"{top5:.0f} %"), " of all weak-signal time" + ("" if full else " in this period") + " sits in just 5 zones."],
                  className="ex-lead") if rows else html.Div("No zone stands out in this period.", className="ex-lead"),
         *rows]))
@@ -498,7 +498,7 @@ def exec_panel(store: Store, w: Window | None = None) -> html.Div:
         facts.append(html.Div(className="ex-fact", children=[html.Span(f"×{f['n_now'] / max(f['n_prev'], 1):.1f}", className="ex-num up"),
                                                              html.Span(f"a hidden incident near Oran (week of {f['week']:%d %b %Y}), "
                                                                        "invisible in national figures")]))
-    blocks.append(html.Div(className="ex-block", children=[html.Div("2 · How serious is it?", className="ex-q"), *facts]))
+    blocks.append(html.Div(className="ex-block", children=[html.Div([html.Span("2", className="ex-qn"), html.Span("How serious is it?")], className="ex-q"), *facts]))
     # 3. what next
     sp = rise_split(store)
     first = z.row(0, named=True) if not z.is_empty() else None
@@ -515,7 +515,7 @@ def exec_panel(store: Store, w: Window | None = None) -> html.Div:
         acts.append(html.Div(className="ex-act", children=[html.Span("C", className="ex-step"), html.Div([
             html.B("Ask the operator about the Oran incident."), " Its case file is ready.",
             html.Div(html.Button("Open the case", id="ex-disc", className="btn small"), className="ex-btns")])]))
-    blocks.append(html.Div(className="ex-block ex-next", children=[html.Div("3 · What should we do next?", className="ex-q"), *acts]))
+    blocks.append(html.Div(className="ex-block ex-next", children=[html.Div([html.Span("3", className="ex-qn"), html.Span("What should we do next?")], className="ex-q"), *acts]))
     out = html.Div(className="exec-panel", children=blocks + [
         html.P("Blank map areas have no data: unknown, not good coverage. "
                + ("Figures cover Mar 2023 - Mar 2024, per day with data." if full else "Actions A-C are for the whole 13 months."),

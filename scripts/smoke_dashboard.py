@@ -594,8 +594,8 @@ def _tour():
 def _ribbon():
     rb = call("ribbon.figure", {**S, "window.data": WIN["ramadan23"]}, ("window.data",), "history ribbon")["ribbon.figure"]
     names = [t.get("name") for t in rb["data"]]
-    expect("day in the window" in names and "no data" in names, f"ribbon traces: {names}")
-    n_in = sum(len(t["x"]) for t in rb["data"] if t.get("name") == "day in the window")
+    expect("day in the period" in names and "no data" in names, f"ribbon traces: {names}")
+    n_in = sum(len(t["x"]) for t in rb["data"] if t.get("name") == "day in the period")
     expect(25 <= n_in <= 31, f"Ramadan 2023 window should ink ~29 days, got {n_in}")
     w1 = call("window.data", {**S, "ribbon.clickData": {"points": [{"x": "2023-06-01"}]}}, ("ribbon.clickData",), "ribbon click")["window.data"]
     expect(w1["start"].startswith("2023-06-01") and w1["end"].startswith("2023-06-02"), f"ribbon click -> {w1}")
