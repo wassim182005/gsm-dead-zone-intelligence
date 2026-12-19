@@ -6,6 +6,44 @@ aggregates, why the dashboard looks the way it does, and how the AI layer was va
 Every number here was produced by the code in this repository (`reports/*.json`,
 `data/models/model_card.json`). None of them is hand-typed from memory.
 
+## The business edition (this branch)
+
+The same data, numbers and models as the analytical edition, presented for a decision-maker. It opens on an
+**executive view**: a dominant map beside a brief that answers three questions in order.
+
+- **Where are the biggest problems?** 31 % of all weak-signal time sits in 5 zones; the zone near Algiers alone holds 22 %.
+  Each zone has a *Show* button that frames it on the map.
+- **How serious is it?** About 2,878 hours of weak signal a day; 22 small areas got worse over the 13 months, 12 improved,
+  276 stayed affected all year; a hidden ×3.9 incident near Oran (week of 28 May 2023).
+- **What should we do next?** Fix the Algiers zone first; check 16 areas in the field next week and watch 17 more; ask the
+  operator about the Oran incident (its case file is ready).
+
+**Time story.** The masthead is the time instrument: the period controls and the 13-month trace, one bar per day, with the
+selected period lit. Scrolling down: the 13 months day by day, an hourly zoom down to single events, the daily rhythm
+(selected period against the 13-month average) and a calendar of every hour. Each chart carries a one-line reading that is
+recomputed for the selected period and filters. A 5-step guided story (where, how serious, when, the Oran incident, what
+next) takes about five minutes.
+
+**Event bias, shown with data.** The data record only weak-signal events reported by a vehicle fleet, so they follow
+where and when the fleet drives. A working day logs 4.1× more events than a Friday or Saturday; per active area (areas with
+at least one event that day, the closest available proxy for where the fleet went) the gap shrinks to 1.8×. The chart
+"Fewer events at weekends: better signal, or fewer vehicles?" shows both, indexed to the working day. Blank map areas are
+unknown, never good coverage; the 61-day logging outage is hatched and labelled; every figure is per day with data.
+
+**Forecast, with its evidence.** Action B shows the backtest as two bars: 58 % of the areas the forecast flagged rose above
+their recent level the next week, against 32 % of unflagged areas of similar size. It is worded as a lead, not a
+certainty, and each area's own track record decides between *check* (16) and *watch* (17).
+
+**Design and reliability.** One type and colour system: Bahnschrift (DIN) for headings and figures; a petrol, mist and
+white chrome that leaves colour to the data. Chart palettes were checked with a validator for lightness, chroma and
+colour-vision separation; each colour has one meaning (blue = the selected period, grey dashed = the 13-month average,
+orange = holiday-like days, rust = the problem that remains). Without WebGL 2 the map is drawn as SVG with the same
+classes, hover and clicks; without internet the offline basemap is used. Accessibility: WCAG AA text contrast, page
+language, visible keyboard focus, skip link, real headings, 24 px targets, reduced motion respected. Tested live at
+1920×1080, 1536×864, 1366×768, 1280×720, 1024×768 and a 390 px phone; `scripts/smoke_dashboard.py` 63/63,
+`scripts/fuzz_dashboard.py` 0 failures, `pytest` 21/21. **⇄ Explore the full data** opens the analytical edition
+described in the rest of this report.
+
 ## At a glance
 
 **What the data says** (16.1 M drops below 30 %, Mar 2023 – Mar 2024, 326 usable logging days):
