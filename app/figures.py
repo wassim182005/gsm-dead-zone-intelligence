@@ -338,7 +338,7 @@ def ribbon_figure(days: pl.DataFrame, start: datetime, end: datetime) -> go.Figu
     ok = d.filter(pl.col("day_type") != "no_data").with_columns(inside.alias("in"))
     ymax = float(ok["n"].max() or 1)
     fig = go.Figure()
-    for flag, color, name in ((False, "#c5ccd4", "day outside the window"), (True, P.INK, "day in the window")):
+    for flag, color, name in ((False, "#cfd6de", "day outside the window"), (True, "#34495e", "day in the window")):
         part = ok.filter(pl.col("in") == flag)
         if part.height:
             fig.add_trace(go.Bar(x=part["xc"], y=part["n"], marker=dict(color=color, line=dict(width=0)), name=name,

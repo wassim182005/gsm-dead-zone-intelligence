@@ -55,7 +55,7 @@ Every number here was produced by the code in this repository (`reports/*.json`,
 - the national forecast's holiday adjustment, plotted;
 - an 8-step guided tour that sets the whole state at each step, every filter included.
 
-All of it is regression-tested: 21 unit tests, and 60 end-to-end checks of the running app, plus a
+All of it is regression-tested: 21 unit tests, and 61 end-to-end checks of the running app, plus a
 headless-Chrome pass.
 
 **Contents:**
@@ -1038,8 +1038,13 @@ step.
   | 29 | the overview, calendar and zoom ignored the filters without saying so | hour and day-type filters applied (or veiled), drop type applied where the daily data allows; what cannot be applied is written on the chart |
   | 30 | the inspector said "the fleet may not have passed here" for a no-data window, and for a cell with recoveries but no drop start | it says the window has no logging data, or that the signal was seen coming back here; a forecast cell still shows its forecast |
   | 31 | "GPS-jump positions are never used" was not true of the anomaly map | stated exactly: never on the drop maps, zones or mobility split; the anomaly score places each jump at its end fix |
+  | 32 | the AI maps were empty at national zoom ("zoom in") in automatic hexagon size | automatic size clamps to the models' r5-r7 and says so; an explicit r4 or r8 is still explained, never faked |
+  | 33 | Play's first frame showed the whole-history map under a "week of ..." badge, and each week was on screen < 1 s | Play starts on the first week; 3 s a step (the map takes ~1.2 s to draw); measured in headless Chrome |
+  | 34 | a sub-day window entirely outside the hour filter gave a blank map read as "no drop" | the map and the zoom say the filter excludes the whole window |
+  | 35 | the trajectory map's "recurring" (green) and "sporadic" (grey) were ΔE 3.5 apart for protanopes | recurring is purple #7b3294: every pair of the five classes passes the CVD (ΔE ≥ 8) and normal-vision (≥ 15) checks of a palette validator |
+  | 36 | the "22 emerging / 12 fading" headline led to a map where those r7 cells were invisible at its zoom | the 34 r7 cells are drawn as dots on top of the hexagons at any zoom, each one click from its inspector |
 
-  In all, 60 checks drive 258 callbacks of the running app over HTTP. A headless-Chrome pass
+  In all, 61 checks drive 266 callbacks of the running app over HTTP. A headless-Chrome pass
   clicks through the same flows. One bug was found only in the real browser and is now asserted:
   64-bit ids inside the investigated finding rounded by JavaScript.
 - **Randomised robustness test** (`scripts/fuzz_dashboard.py [n] [seed]`). It draws random

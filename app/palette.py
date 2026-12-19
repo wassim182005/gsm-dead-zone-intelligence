@@ -67,5 +67,5 @@ def discrete_scale(colors: list[str]) -> list[list]:
     return out
 
 # hotspot trajectories (gsm/insights.py): the three validated hue slots + neutrals, lightness-separated
-TRAJECTORY_COLORS = {"persistent": "#262626", "emerging": ORANGE, "fading": BLUE, "recurring": AQUA,
+TRAJECTORY_COLORS = {"persistent": "#262626", "emerging": ORANGE, "fading": BLUE, "recurring": "#7b3294",
                      "sporadic": "#a9a9a9", "never": "#e8e8e8"}

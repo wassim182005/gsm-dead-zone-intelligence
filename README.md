@@ -30,8 +30,10 @@ and of **how much we actually know** about each place and hour.
   (orange) in one colourblind-safe 3 × 3 palette. Hexagon size follows the zoom level
   (r4 ≈ 1,770 km² nationally down to r8 ≈ 0.7 km² in a street). The legend is interactive: it shows
   cell counts, and a click isolates one class.
-- **History.** ▶ Play animates the year week by week on a fixed colour scale. A *hotspot
-  trajectory* view classifies every hotspot as persistent, emerging, fading or recurring.
+- **History.** ▶ Play animates the year week by week on a fixed colour scale, with a large week
+  badge on the map and the playhead on the history ribbon. A *hotspot trajectory* view classifies
+  every hotspot as persistent, emerging, fading or recurring, and draws the 22 emerging and 12 fading
+  r7 cells as dots on top at any zoom.
   ◀ ▶ step and ⤢ zoom out move from a year to a single hour.
 - **History ribbon on the first screen.** Under the map, one bar per day of the 13-month log: the
   window in ink, missing days hatched. Click a day to open it, drag across to pick a period.
@@ -159,7 +161,7 @@ python -m pytest -q
 ```
 
 **Before a demo**, with the dashboard running, drive every callback once (all time windows, map views,
-zoom levels, compare periods, selection, discoveries, tour and tabs; 60 checks in about a minute):
+zoom levels, compare periods, selection, discoveries, tour and tabs; 61 checks in about a minute):
 
 ```bash
 python scripts/smoke_dashboard.py

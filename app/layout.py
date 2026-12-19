@@ -64,7 +64,7 @@ def build(store) -> html.Div:
         dcc.Download(id="zones-csv"), dcc.Download(id="case-md"), dcc.Download(id="rise-csv"),                 # bump to re-fit the map to Algeria in the real map size
         dcc.Store(id="windowb", data=None),
         dcc.Store(id="drawn", data=None),
-        dcc.Interval(id="player", interval=2000, disabled=True),
+        dcc.Interval(id="player", interval=3000, disabled=True),       # 3 s a step: the map (~1.2 s to draw) stays on screen
         # --- slim product header: brand, the seven KPIs, the window
         html.Header(className="top", children=[
             html.Div(className="brand", children=[

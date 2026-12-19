@@ -74,6 +74,17 @@ def preset_range(name: str) -> tuple[datetime, datetime]:
     }[name]
 
 
+def hours_excluded(w: Window) -> bool:
+    """A window shorter than a day whose clock hours all fall outside the hour filter: every view would be empty by filter."""
+    if w.span_hours >= 24 or w.hours == (0, 24):
+        return False
+    t, hrs = w.start, set()
+    while t < w.end:
+        hrs.add(t.hour)
+        t += timedelta(hours=1)
+    return not any(w.hours[0] <= h < w.hours[1] for h in hrs)
+
+
 def window_of(wd: dict, hours, daytypes, mob) -> Window:
     return Window(parse_ts(wd["start"]), parse_ts(wd["end"]), tuple(hours or (0, 24)),
                   tuple(sorted(daytypes)) if daytypes else DAY_TYPES, mob or "all")
@@ -186,9 +197,15 @@ def player_ctl(_n, preset, _r, _c, _rl, _sp, _sn, _zo, rb_click, rb_sel, disable
 @app.callback(Output("window", "data"),
               Input("overview", "relayoutData"), Input("preset", "value"), Input("reset", "n_clicks"), Input("calendar", "clickData"),
               Input("player", "n_intervals"), Input("step-prev", "n_clicks"), Input("step-next", "n_clicks"), Input("zoom-out", "n_clicks"),
-              Input("ribbon", "clickData"), Input("ribbon", "selectedData"), State("window", "data"), prevent_initial_call=True)
-def set_window(relayout, preset, _reset, cal, _tick, _sp, _sn, _zo, rb_click, rb_sel, wd):
+              Input("ribbon", "clickData"), Input("ribbon", "selectedData"), Input("play", "n_clicks"),
+              State("window", "data"), State("player", "disabled"), prevent_initial_call=True)
+def set_window(relayout, preset, _reset, cal, _tick, _sp, _sn, _zo, rb_click, rb_sel, _play, wd, paused):
     trig = ctx.triggered_id
+    if trig == "play":                                 # Play on a long window: the first frame IS the first week (no stale frame)
+        if not paused or not wd or parse_ts(wd["end"]) - parse_ts(wd["start"]) <= timedelta(days=7):
+            return no_update
+        s, e = next_week(wd)
+        return {"start": s.isoformat(), "end": e.isoformat()}
     prop = ctx.triggered[0]["prop_id"] if ctx.triggered else ""
     if trig == "ribbon":                               # first-screen history ribbon: a day (click) or a period (drag)
         if prop.endswith("selectedData"):
@@ -264,14 +281,18 @@ def set_window(relayout, preset, _reset, cal, _tick, _sp, _sn, _zo, rb_click, rb
 @app.callback(Output("hours", "value"), Output("daytypes", "value"), Output("mob", "value"), Output("view", "value"),
               Output("resmode", "value", allow_duplicate=True), Output("tabs", "value", allow_duplicate=True),
               Output("bpreset", "value", allow_duplicate=True), Output("finding", "data", allow_duplicate=True),
-              Output("tour", "data", allow_duplicate=True), Input("reset", "n_clicks"), prevent_initial_call=True)
+              Output("tour", "data", allow_duplicate=True),
+              Output("ov-metric", "value", allow_duplicate=True), Output("zoom-metric", "value", allow_duplicate=True),
+              Output("cal-metric", "value", allow_duplicate=True), Output("rhythm-mode", "value", allow_duplicate=True),
+              Output("disc-filter", "value", allow_duplicate=True),
+              Input("reset", "n_clicks"), prevent_initial_call=True)
 def reset_filters(n_reset):
     """Reset = the opening state: every filter, the view, the hexagon size, the tab, period B, the open case and the tour.
     (Its own callback: a Dash callback never fires while one of its inputs is missing from the page, and the Compare
     tab's button is only there while that tab is open - Reset must not depend on it.)"""
     if not n_reset:
-        return (no_update,) * 9
-    return [0, 24], list(DAY_TYPES), "all", "bivariate", "auto", "inspect", "prev", None, None
+        return (no_update,) * 14
+    return [0, 24], list(DAY_TYPES), "all", "bivariate", "auto", "inspect", "prev", None, None, "n", "outage", "outage", "window", "all"
 
 
 @app.callback(Output("view", "value", allow_duplicate=True), Input("show-change", "n_clicks"), prevent_initial_call=True)
@@ -513,6 +534,9 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
                 "and in the top 10 % of drop rates")
     elif view in ("forecast", "anomaly"):
         name, col = ("hotspot_forecast", "pred") if view == "forecast" else ("anomaly_cells", "anom_share")
+        clamped = resmode == "auto" and res not in (5, 6, 7)
+        if clamped:                                    # automatic size: the nearest resolution the models cover (r5-r7)
+            res = min(max(res, 5), 7)
         full = model_frame(name, col, res, w)
         if full is None:                               # never fake a scale at a resolution the model does not cover
             full = STORE.cell_metrics(res, w).head(0).with_columns(pl.lit(0.0).alias(col))
@@ -525,6 +549,8 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
         else:
             note = (" · share of a cell's drops scored as telemetry anomalies (Isolation Forest, top 1 %), whole history, whatever the window; "
                     "GPS jumps are scored too, at the cell of their end fix")
+        if clamped and full.height:
+            note += f" · shown at r{res}, the {'coarsest' if res == 5 else 'finest'} resolution the models are fitted and validated at"
     else:
         full = STORE.cell_metrics(res, w)
     bounds = None
@@ -578,6 +604,26 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
         fig.add_annotation(text=f"<b>▶ {when}</b><br><span style='font-size:11px;letter-spacing:1px'>{bar}</span>", x=0.01, y=0.985,
                            xref="paper", yref="paper", xanchor="left", yanchor="top", showarrow=False, align="left",
                            font=dict(size=20, color=P.INK), bgcolor="rgba(255,255,255,0.88)", bordercolor=P.INK, borderwidth=1, borderpad=6)
+    if view == "trajectory":              # the headline's 22 emerging / 12 fading r7 cells, visible at any zoom
+        tr7 = STORE.models.get("trajectories")
+        if tr7 is not None:
+            moving = tr7.filter((pl.col("res") == 7) & pl.col("trajectory").is_in(["emerging", "fading"]))
+            if moving.height:
+                ll = [h3.cell_to_latlng(h3.int_to_str(int(c))) for c in moving["cell"].to_list()]
+                kinds = moving["trajectory"].to_list()
+                hov = [f"<b>{'Emerging' if k == 'emerging' else 'Fading'} r7 hotspot</b> (~5 km2) · {panels.nearest_city(a, b)}"
+                       f"<br>hot months ({m}): {pt}<br>trend of its national share: tau = {tau} (p = {pv})<br><i>click to open the cell</i>"
+                       for (a, b), k, m, pt, tau, pv in zip(ll, kinds, moving["months"].to_list(), moving["pattern"].to_list(),
+                                                            moving["tau"].to_list(), moving["p_trend"].to_list())]
+                fig.add_trace(go.Scattermap(lat=[a for a, _ in ll], lon=[b for _, b in ll], mode="markers", hoverinfo="skip", showlegend=False,
+                                            marker=dict(size=15, color="white"), name="r7 trajectory halo"))
+                fig.add_trace(go.Scattermap(lat=[a for a, _ in ll], lon=[b for _, b in ll], mode="markers", showlegend=False,
+                                            marker=dict(size=10, color=[P.TRAJECTORY_COLORS[k] for k in kinds]),
+                                            customdata=[["cell7", h3.int_to_str(int(c))] for c in moving["cell"].to_list()],
+                                            hovertext=hov, hoverinfo="text", name="emerging / fading r7 cells"))
+                ne = kinds.count("emerging")
+                note += (f" · dots = the {ne} emerging (orange) and {len(kinds) - ne} fading (blue) r7 cells (~5 km2), shown at any zoom; "
+                         "click one to open it")
     if view == "forecast":                # the early-warning list on the map itself: rings on the r7 cells expected to rise
         rise = panels.rise_list(STORE, k=1000)
         if rise:
@@ -613,7 +659,10 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
                   + (f" · {seg['kmh']:,.0f} km/h" if seg.get("kmh") is not None else "")),
             x=0.99, y=0.985, xref="paper", yref="paper", xanchor="right", yanchor="top", showarrow=False, align="left",
             font=dict(size=13, color=P.INK), bgcolor="rgba(255,255,255,0.93)", bordercolor=P.INK, borderwidth=2, borderpad=7)
-    if STORE.usable_days(w).len() == 0 and view not in ("forecast", "anomaly", "trajectory", "backtest"):   # model maps ignore the window
+    if hours_excluded(w) and view not in ("forecast", "anomaly", "trajectory", "backtest"):
+        overlay = (f"<b>The hour filter excludes this whole window</b><br>window {fmt_window(w)} · filter {w.hours[0]:02d}-{w.hours[1]:02d} h"
+                   "<br>blank here means filtered out, not 'no drop'")
+    elif STORE.usable_days(w).len() == 0 and view not in ("forecast", "anomaly", "trajectory", "backtest"):   # model maps ignore the window
         overlay = "<b>NO DATA in this window</b><br>missing files or logging outage:<br>blank here is not good coverage"
     if overlay:
         fig.add_annotation(text=overlay, x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False, font=dict(size=16, color=P.INK),
@@ -645,7 +694,7 @@ def select_cell(click, _c, _r, wd, hours, daytypes, mob):
     cd = pt.get("customdata")
     if isinstance(cd, list) and cd and cd[0] == "seg":          # a drop's start point: isolate that drop
         return no_update, "inspect", {**dict(zip(F.SEG_KEYS, cd)), "ctx": seg_ctx(wd, hours, daytypes, mob)}
-    if isinstance(cd, list) and len(cd) > 1 and cd[0] == "rise":   # a ring of the 'expected to rise' overlay: open that r7 cell
+    if isinstance(cd, list) and len(cd) > 1 and cd[0] in ("rise", "cell7"):   # a ring / dot of an r7 overlay: open that r7 cell
         return {"cell": cd[1], "res": 7}, "inspect", None
     loc = pt.get("location")
     if not loc:
@@ -1080,7 +1129,8 @@ def zoom(wd, metric, sel, hours, daytypes, mob):
         if n_run:
             title += f" + {n_run:,} already running" + (" (60 longest drawn)" if n_run > 60 else "")
         if ev.is_empty() and carried.is_empty():
-            return F.empty_figure("No usable logging day in this window" if STORE.usable_days(w).len() == 0 else "No drop in this window", 230)
+            return F.empty_figure("The hour filter excludes every hour of this window" if hours_excluded(w)
+                                  else "No usable logging day in this window" if STORE.usable_days(w).len() == 0 else "No drop in this window", 230)
         return F.gantt_figure(ev, w.start, w.end, f"{title} · {fmt_window(w)}", carried)
     r4 = None
     title = "National, hourly"

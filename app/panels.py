@@ -111,6 +111,11 @@ def legend(spec: dict, view: str) -> html.Div:
         b = spec["breaks"]
         lab = [f"< {b[0]*100:.0f}%"] + [f"{b[i]*100:.0f}-{b[i+1]*100:.0f}%" for i in range(len(b) - 1)] + [f"> {b[-1]*100:.0f}%"]
         body = [html.Div(className="cat", children=[_sw(c, " " + l) for c, l in zip(spec["colors"], lab)] + [_sw(P.SPARSE, " sparse")])]
+    if view == "trajectory":
+        body.append(html.Div("● dots = the emerging (orange) and fading (blue) r7 cells (~5 km2) of the headline, drawn at any zoom "
+                             "on top of the hexagons; click one to open it.", className="lg-small"))
+    if view == "anomaly":
+        body.append(html.Div("What the score means: the share of a cell's drops whose telemetry is unusual (an odd duration for the place, an impossible speed or displacement, an odd hour). It mixes GPS errors and genuine outliers, so it is a data-quality screen, not a measure of network quality. GPS jumps have no trusted start, so they are scored at the cell of their end fix.", className="lg-small"))
     if spec.get("note"):
         body = [html.Div(spec["note"], className="lg-small lg-warn"), *body]
     return html.Div([html.Div(title, className="lg-title"), *body, UNOBSERVED])
@@ -1047,6 +1052,7 @@ def _build_ai(store: Store) -> html.Div:
     an = card.get("anomaly")
     if an:
         parts += [html.Div("3 · Telemetry / GPS anomaly scoring (map view 'AI: anomaly score')", className="mini-t"),
+                  html.P("What the score means: the share of a cell's drops whose telemetry is unusual (an odd duration for the place, an impossible speed or displacement, an odd hour). It mixes GPS errors and genuine outliers, so it is a data-quality screen, not a measure of network quality. GPS jumps have no trusted start, so they are scored at the cell of their end fix.", className="lg-small"),
                   _how(an["summary"])]
         top = store.models.get("anomaly_top")
         if top is not None:

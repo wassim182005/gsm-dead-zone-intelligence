@@ -271,9 +271,12 @@ for v in VIEWS:
         if v == "change":                 # whole history vs the previous period: nothing exists before the log
             expect(len(cd) == 0 and "Nothing to compare" in ann, "whole-history change map should explain there is nothing to compare")
             return "nothing to compare (B before the log) · overlay shown"
-        if v in ("forecast", "anomaly"):  # models exist at r5-r7 only: no fake scale at r4
-            expect(len(cd) == 0 and "r5-r7" in ann and "Not available" in leg, "AI layer at r4 should explain it is unavailable")
-            return "unavailable at r4 · overlay + legend note, no fake scale"
+        if v in ("forecast", "anomaly"):  # models exist at r5-r7 only: auto size clamps to r5; an explicit r4 is explained, never faked
+            expect(len(cd) > 100 and "shown at r5" in texts(cap), f"AI layer at national zoom should be drawn at r5: {texts(cap)[:120]}")
+            r4 = call("map.figure", {**S, "view.value": v, "resmode.value": "4"}, ("resmode.value",), v + " explicit r4")
+            expect(len(cells(r4["map.figure"])) == 0 and "r5-r7" in texts(r4["map.figure"]["layout"].get("annotations", []))
+                   and "Not available" in texts(r4["legend.children"]), "an explicit r4 AI map should explain it is unavailable")
+            return "auto size draws it at r5 · explicit r4 explained (overlay + legend), no fake scale"
         expect(len(cd) > 0, "no hexagons drawn")
         expect(len(leg) > 10, "legend empty")
         return f"{len(cd):,} hexagons · {cap.split(' · ')[0]}"
@@ -1016,6 +1019,34 @@ def _live_review():
 
 
 check("live review fixes (Reset, day types, hourly rhythm, inspector, callouts)", _live_review)
+
+
+def _final_review():
+    import re as _re
+    # AI maps at national zoom (auto size) are drawn at r5, never an empty "zoom in" map
+    for view in ("forecast", "anomaly"):
+        r = call("map.figure", {**S, "view.value": view, "mapstate.data": {"zoom": 4.6, "center": {"lat": 31.0, "lon": 2.6}}},
+                 ("view.value",), f"{view} at national zoom")
+        cap = texts(r.get("map-caption.children"))
+        expect("H3 r5" in cap and "shown at r5" in cap and len(cells(r["map.figure"])) > 100, f"{view} at national zoom: {cap[:140]}")
+    # a sub-day window entirely outside the hour filter says so (map overlay), instead of a blank map read as 'no drop'
+    hw = {"start": "2024-02-14T08:00:00", "end": "2024-02-14T09:00:00"}
+    r = call("map.figure", {**S, "window.data": hw, "hours.value": [12, 18]}, ("hours.value",), "hour filter excludes the window")
+    expect("excludes this whole window" in json.dumps(r["map.figure"]["layout"].get("annotations", [])), "no 'hour filter excludes' overlay")
+    # Reset also restores every chart's own control; Play starts on the first week, never on a stale whole-history frame
+    rs = call("hours.value", {**S, "reset.n_clicks": 1}, ("reset.n_clicks",), "reset chart controls", hint="reset")
+    expect(rs.get("ov-metric.value") == "n" and rs.get("zoom-metric.value") == "outage" and rs.get("rhythm-mode.value") == "window"
+           and rs.get("disc-filter.value") == "all", f"reset chart controls: {rs}")
+    pw = call("window.data", {**S, "window.data": FULL, "play.n_clicks": 1, "player.disabled": True}, ("play.n_clicks",), "play first frame")
+    w0 = pw.get("window.data") or {}
+    expect(w0.get("start", "").startswith("2023-03-05") and w0.get("end", "").startswith("2023-03-12"), f"play first frame: {w0}")
+    leg = texts(call("map.figure", {**S, "view.value": "anomaly", "mapstate.data": {"zoom": 6.6, "center": {"lat": 35.5, "lon": 2.5}}},
+                     ("view.value",), "anomaly legend").get("legend.children"))
+    expect("data-quality screen" in leg and "end fix" in leg, "anomaly legend should explain the score and GPS jumps")
+    return "AI maps clamp to r5 at national zoom · hour-filter overlay · Reset restores chart controls · Play starts on week 1 · anomaly explained"
+
+
+check("final design review fixes (AI resolution, hour filter, reset, play, anomaly)", _final_review)
 
 
 def _split():
