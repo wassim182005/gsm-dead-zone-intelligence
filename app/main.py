@@ -353,12 +353,12 @@ def kpis(_drawn, wd, hours, daytypes, mob):
     w = window_of(wd, hours, daytypes, mob)
     k = STORE.kpis(w)
     cov_txt = f"{k['usable_days']}/{k['calendar_days']}"
-    cov_sub = (f"{k['missing_days']} missing · {k['outage_days']} outage days" if (k["missing_days"] or k["outage_days"]) else "no logging gap")
+    cov_sub = (f"{k['missing_days'] + k['outage_days']} days without data" if (k["missing_days"] or k["outage_days"]) else "no gap in the data")
     if k["usable_days"] == 0:                          # no usable logging day: say so, never "0 drops" or "-100 %"
         nd = "no data"
         return (nd, nd, nd, nd, nd, cov_txt, nd,
                 "no usable logging day in this window", "missing file or logging outage", "unknown, not zero", "", "",
-                cov_sub, "", "Per usable day", "Degraded time")
+                cov_sub, "", "Per day", "Hours of weak signal")
     sub_day = w.span_hours < 24
     if sub_day:                                        # compare with the same clock hours on a typical day of that type
         exp = STORE.same_hours_expected(w)
@@ -369,18 +369,18 @@ def kpis(_drawn, wd, hours, daytypes, mob):
     else:
         full = STORE.kpis(Window(STORE.t0, STORE.t1, w.hours, w.day_types, w.mob)) if not STORE.is_full(w) else k
         rel = (k["per_day"] / full["per_day"] - 1) * 100 if full["per_day"] else 0
-        per_v, per_lab = f"{k['per_day']:,.0f}", "Per usable day"
-        per_sub = f"{rel:+.0f}% vs the whole-history average" if not STORE.is_full(w) else "whole-history average"
-    n_sub = "start in the window" + (f" · +{k['carried']:,} already running" if sub_day and k.get("carried") else "")
+        per_v, per_lab = f"{k['per_day']:,.0f}", "Per day"
+        per_sub = f"{rel:+.0f}% vs the 13-month average" if not STORE.is_full(w) else "13-month average"
+    n_sub = "in the period" + (f" · +{k['carried']:,} already running" if sub_day and k.get("carried") else "")
     if k["degraded_exact"]:
-        deg_sub = "accumulated inside the window" + ("" if sub_day else f" · {k['degraded_h'] / max(k['usable_days'], 1):,.0f} h/day")
+        deg_sub = "in the period" + ("" if sub_day else f" · {k['degraded_h'] / max(k['usable_days'], 1):,.0f} h per day")
     else:
-        deg_sub = "full duration of drops started in window"
+        deg_sub = "of the events that started in the period"
     return (
         fmt_n(k["n"]), per_v, f"{k['degraded_h']:,.0f} h", f"{k['mean_dur_s'] / 60:.1f} min",
         f"{k['sh_mob'] * 100:.0f}% / {k['sh_stat'] * 100:.0f}%", cov_txt, f"{k['n_jump']:,}",
-        n_sub, per_sub, deg_sub, "full duration, drops started in window",
-        "rest: position missing or untrusted", cov_sub, "> 200 km/h over > 1 km: counted, never on a hexagon", per_lab, "Degraded time",
+        n_sub, per_sub, deg_sub, "average length of one event",
+        "the rest: position unknown", cov_sub, "impossible positions on days with data, kept off the map", per_lab, "Hours of weak signal",
     )
 
 
@@ -672,7 +672,7 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
                     borderwidth=3, borderpad=7)
     if seg_ok and seg.get("start"):           # the isolated drop, spelled out on the map
         fig.add_annotation(
-            text=(f"<b>One drop, isolated</b> · {seg['start'][:15]}<br>● signal lost {seg['start'][16:21]} → ◉ back {str(seg.get('end') or '')[:5]}"
+            text=(f"<b>One event, start to finish</b> · {seg['start'][:15]}<br>● signal lost {seg['start'][16:21]} → ◉ back {str(seg.get('end') or '')[:5]}"
                   f"<br>{seg.get('dist_km') or 0:.1f} km in {seg.get('dur_min') or 0:.1f} min"
                   + (f" · {seg['kmh']:,.0f} km/h" if seg.get("kmh") is not None else "")),
             x=0.99, y=0.985, xref="paper", yref="paper", xanchor="right", yanchor="top", showarrow=False, align="left",
@@ -859,29 +859,27 @@ def case_day(click):
 
 # ============================================================================ guided demo tour
 TOUR = [
-    ("The whole year at a glance",
-     "16.1 M signal drops below 30 % over 13 months, on one map. Blue = how often, orange = how long, dark = both; blank = no "
-     "fleet evidence, never good coverage. The strip under the map is every day of the log: click or drag it."),
-    ("Isolate the worst places",
-     "One click on the legend keeps only the worst class: frequent AND long drops. The numbers count the cells of each class."),
+    ("The year at a glance",
+     "16.1 million weak-signal events in 13 months, on one map. Darker areas suffer more often and for longer; blank areas "
+     "have no data, which is not the same as good coverage."),
+    ("Where to act first",
+     "One click keeps only the worst areas: frequent AND long signal losses. These are the first candidates for network "
+     "investment."),
     ("The year in motion",
-     "The 13 months, week by week, on one fixed colour scale. Watch October-November 2023 empty out (no data, never 'good "
-     "coverage') and the map refill after the December restart. Next stops it."),
-    ("A change that no national total shows",
-     "Near Oran, drops jumped 889 → 3,500 in one week while the national total moved +0.3 % (z = 39). Peak day Thu 1 June: "
-     "1,549 drops at 201 positions (703 moving, 302 stationary, 544 unknown) - an area-wide signature, though drops alone "
-     "cannot prove a network cause."),
-    ("Down to a single drop",
-     "One drop, isolated: the dot is where the signal was lost, the ring where it came back. It is the peak day's longest "
-     "plausible drop; click any other start point to isolate it."),
-    ("Hotspots over 13 months",
-     "Persistent (black), emerging (orange), fading (blue), recurring (purple). Monthly hot status plus a trend test on each "
-     "cell's national share; the dots are the 34 emerging and fading r7 cells."),
+     "Thirteen months, week by week. Watch autumn 2023 go blank - a gap in the data, not a network repair - and the map "
+     "refill in December."),
+    ("A hidden incident",
+     "Near Oran, weak-signal events jumped ×3.9 in one week while the national total stayed flat. The peak was Thursday 1 June "
+     "2023: 1,549 events at 201 places - a local problem, invisible in national figures; the data alone cannot say what caused it."),
+    ("One event, from start to finish",
+     "Every event has a start and an end: the dot is where the signal was lost, the ring where it came back."),
+    ("Getting worse or better",
+     "22 small areas got worse over the year (orange dots), 12 improved (blue dots), and 276 are problems all year round "
+     "(black). Worsening areas are where to act before problems become permanent."),
     ("What the data cannot see",
-     "Blank means unobserved, not covered. The Evidence view separates where the signal dies from where it comes back, the "
-     "only positive evidence of coverage. The Quality tab: 97 % of GPS jumps fall in 8 days after the December restart, a "
-     "measurement artefact."),
-    ("From discovery to decision",
+     "Blank means no data, not good coverage. And 97 % of GPS errors came from one 8-day fault of the data collector in "
+     "December: a data issue, kept off the map."),
+    ("From insight to action",
      "Back to Oran: "),
 ]
 TOUR_KEYS = ["year", "worst", "play", "change", "drop", "traj", "cannot", "decide"]   # one per TOUR step, in order
@@ -919,7 +917,7 @@ def _tour_single(f: dict, fly: int) -> tuple[dict, dict, dict | None, str]:
     lat, lon = (seg["slat"] + seg["elat"]) / 2, (seg["slon"] + seg["elon"]) / 2
     ext = max(abs(seg["elon"] - seg["slon"]), abs(seg["elat"] - seg["slat"]) * 1.25) + 0.01
     zoom = float(min(13.0, max(9.0, math.log2(360 * MAP_W_PX / (512 * ext * 2.6)))))
-    note = (f" {seg['start'][:15]}: lost at {seg['start'][16:21]}, back {seg['dist_km']:.1f} km further, {seg['dur_min']:.1f} min later.")
+    note = (f" On {seg['start'][:15]}, the signal was lost at {seg['start'][16:21]} and came back {seg['dist_km']:.0f} km further, {seg['dur_min']:.0f} minutes later.")
     return win, {"center": {"lat": lat, "lon": lon}, "zoom": zoom, "fly": fly}, seg, note
 
 
@@ -981,19 +979,17 @@ def tour_apply(step, ms, fit):
             lat, lon = h3.cell_to_latlng(d["cell_s"])
             out = [full, "forecast", "prev", {"zoom": DRILL_ZOOM, "center": {"lat": lat, "lon": lon}, "fly": fly},
                    {"cell": d["cell_s"], "res": 7}, "inspect", f, None, None, True]
-            text += (f"one r7 cell carries {d['part'] * 100:.0f} % of the spike's extra drops ({d['n_prev']:,} → {d['n_now']:,} drops). ")
+            text += (f"one small area (about 5 km²) carries {d['part'] * 100:.0f} % of the incident's extra events. ")
             fc = d["fc"]
             if fc is not None:
-                text += (f"The forecast {'flags it to rise' if fc.get('worsen') else 'does not flag it'} "
-                         f"({fc['pred']:,.0f} drops, 80 %: {fc['lo']:,.0f}-{fc['hi']:,.0f}), ")
+                text += (f"The forecast {'expects it to get worse next week' if fc.get('worsen') else 'does not expect it to get worse'} "
+                         f"({fc['pred']:,.0f} events, likely range {fc['lo']:,.0f}-{fc['hi']:,.0f}), ")
             if d["rec"]:
                 ins = sum(r["lo"] <= r["actual"] <= r["hi"] for r in d["rec"])
-                cov = (STORE.models.get("model_card") or {}).get("hotspot", {}).get("results", {}).get(
-                    "LightGBM Poisson (+conformal 80 %)", {}).get("PI80_coverage") or 0
-                text += (f"but its interval held in only {ins} of its {len(d['rec'])} test weeks, while {cov * 100:.0f} % of all "
-                         "cell-weeks held: coverage is a rate, not a promise. ")
+                text += (f"but for this area its past forecasts were right only {ins} time{'s' if ins != 1 else ''} in {len(d['rec'])}. ")
             if d["act"]:
-                text += d["act"][0].replace("Suggested action: ", "So: ").rstrip(".") + "."
+                text += ("Recommendation: plan a field check." if d["act"][2] == "act"
+                         else f"Recommendation: watch it, and send a crew only if next week exceeds {fc['hi']:,.0f} events.")
 
     lead, sep, rest = text.partition(". ")          # the first sentence is the message: bold, so it reads from the back of a room
     para = [html.B(lead + "."), " " + rest] if sep else [text]

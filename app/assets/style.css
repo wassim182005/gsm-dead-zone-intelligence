@@ -310,3 +310,13 @@ body.present .top .kpi-sub { font-size:10.5px; color:#e4e9ee; }  /* keep the cav
 .caption:hover { -webkit-line-clamp:unset; }
 .pop-right .cvd-btn { margin-left:0; align-self:stretch; }
 .controls .tour-btn { margin-left:auto; }
+/* ============ business edition (branch 'secondary') ============ */
+.caption { display:none; }                                   /* technical small print: in the README / REPORT instead */
+.headlines.exec .hl { align-items:flex-start; padding:8px 0; }
+.headlines.exec .hl-n { font-size:26px; }
+.headlines.exec .hl-h { font-size:13.5px; }
+.hl-act { margin-top:3px; font-size:12px; color:#0f5132; background:#eaf6ef; border-left:3px solid #2e8b57; padding:2px 6px;
+          border-radius:0 4px 4px 0; }
+.headlines.exec .hl-s { -webkit-line-clamp:3; }
+.headlines.exec .hl { display:grid; grid-template-columns:62px 1fr; column-gap:10px; }
+.headlines.exec .hl > .btn { grid-column:2; justify-self:start; margin-top:5px; }

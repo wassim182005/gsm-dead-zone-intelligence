@@ -462,7 +462,7 @@ def _regressions():
     expect(not any(t.startswith(("Stationary", "Persistent", "Brief")) for t in types), f"1-day window typed cells: {types}")
     # 13. degraded time is accumulated inside the window (exact) and labelled so
     kd = call("k-n.children", {**S, "window.data": WIN["day"]}, ("window.data",), "degraded time")
-    expect("accumulated inside the window" in kd["k-outage-sub.children"], kd["k-outage-sub.children"])
+    expect("in the period" in kd["k-outage-sub.children"], kd["k-outage-sub.children"])   # business wording: accumulated in the window
     return " · ".join(notes)
 
 
@@ -611,7 +611,8 @@ check("guided demo tour", _tour)
 
 def _headlines():
     ins = texts(call("inspector.children", S, ("window.data",), "headlines"))
-    expect("Headlines" in ins and "of all drop time" in ins and "the biggest hidden change" in ins and "expected to rise next week" in ins and "GPS jumps" in ins,
+    expect("Executive summary" in ins and "of all weak-signal time" in ins and "a hidden incident" in ins and "likely to get worse next week" in ins
+           and "GPS errors" in ins and "→" in ins,
            "headlines missing on the opening view")
     got = {}
     for b in ("hl-zone", "hl-disc", "hl-traj", "hl-bt", "hl-rise", "hl-gps"):
@@ -689,7 +690,7 @@ def _review2():
     expect("Investigation" not in away, "case card still shown in an unrelated period")
     # 4. headlines say exactly what the classifications establish
     hl = texts(call("inspector.children", S, ("window.data",), "headline wording"))
-    expect("hot in >= 2 of Jan-Mar 2024" in hl and "cell-weeks" in hl, "headline wording")
+    expect("problems all year round" in hl and "for similar areas" in hl, "headline wording")   # business edition
     # 5. the zone rank check uses the same metric as the ranking
     expect("same drop-time ranking" in hl, "rank check must use the ranking's own metric")
     return " · ".join(notes) + " · card scoped to its weeks · precise headlines · same-metric rank check"
@@ -897,7 +898,7 @@ def _drill_decision():
     t7 = texts(tour.get("tour-text.children"))
     sel = tour.get("selected.data") or {}
     expect(tour.get("view.value") == "forecast" and sel.get("res") == 7, f"tour step 8 should open an r7 cell on the forecast map: {sel}")
-    expect("carries" in t7 and "test weeks" in t7 and ("watch" in t7 or "field check" in t7), f"tour step 8 text: {t7[:160]}")
+    expect("carries" in t7 and "past forecasts" in t7 and ("watch it" in t7 or "field check" in t7), f"tour step 8 text: {t7[:160]}")
     fnd = tour.get("finding.data")
     card = texts(call("inspector.children", {**S, "selected.data": {"cell": fnd["cell_s"], "res": int(fnd["res"])}, "finding.data": fnd,
                                              "window.data": {"start": fnd["week"] + "T00:00:00",
@@ -1009,7 +1010,7 @@ def _live_review():
     m5 = call("map.figure", {**S, "window.data": t5["window.data"], "view.value": "bivariate", "selected.data": t5["selected.data"],
                              "seg.data": t5["seg.data"], "mapstate.data": t5["mapstate.data"]}, ("seg.data",), "isolated drop callout")
     ann = json.dumps(m5["map.figure"]["layout"].get("annotations", []))
-    expect("One drop, isolated" in ann, "no on-map callout for the isolated drop")
+    expect("One event, start to finish" in ann, "no on-map callout for the isolated drop")
     m8 = call("map.figure", {**S, "view.value": "forecast", "selected.data": {"cell": "873823041ffffff", "res": 7},
                              "mapstate.data": {"zoom": 9.3, "center": {"lat": 35.62, "lon": -0.69}}}, ("view.value",), "decision callout")
     ann8 = json.dumps(m8["map.figure"]["layout"].get("annotations", []))

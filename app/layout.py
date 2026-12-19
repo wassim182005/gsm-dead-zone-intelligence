@@ -6,17 +6,17 @@ from dash import dcc, html
 from .panels import DISC_FILTERS
 
 MAP_VIEWS = [
-    {"label": "Frequency x duration", "value": "bivariate"},
-    {"label": "Persistence + confidence", "value": "persistence"},
-    {"label": "Dead-zone type", "value": "typology"},
-    {"label": "Evidence (bias)", "value": "evidence"},
-    {"label": "Change vs period B", "value": "change"},
-    {"label": "History: hotspot trajectories", "value": "trajectory"},
-    {"label": "AI: forecast next 7 days", "value": "forecast"},
-    {"label": "AI: anomaly score", "value": "anomaly"},
-    {"label": "AI: backtest, forecast vs actual (Mar 2024)", "value": "backtest"},
-    {"label": "Frequency only", "value": "frequency"},
-    {"label": "Duration only", "value": "duration"},
+    {"label": "Problem areas (how often × how long)", "value": "bivariate"},
+    {"label": "How persistent (with confidence)", "value": "persistence"},
+    {"label": "Type of problem area", "value": "typology"},
+    {"label": "What the data can and cannot see", "value": "evidence"},
+    {"label": "What changed vs another period", "value": "change"},
+    {"label": "Getting worse or better over the year", "value": "trajectory"},
+    {"label": "Forecast: next 7 days", "value": "forecast"},
+    {"label": "Unusual data (quality check)", "value": "anomaly"},
+    {"label": "Forecast check: predicted vs actual (Mar 2024)", "value": "backtest"},
+    {"label": "How often only", "value": "frequency"},
+    {"label": "How long only", "value": "duration"},
 ]
 
 WINDOW_PRESETS = [
@@ -70,19 +70,19 @@ def build(store) -> html.Div:
             html.Img(src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 36'><polygon points='10,1 19,6 19,16 10,21 1,16 1,6' fill='%232a73c6'/><polygon points='30,1 39,6 39,16 30,21 21,16 21,6' fill='%23dc6b24'/><polygon points='20,15 29,20 29,30 20,35 11,30 11,20' fill='%23ffffff' fill-opacity='0.95'/><polygon points='20,17.5 27,21.5 27,29 20,33 13,29 13,21.5' fill='%2327341e'/></svg>", className="brand-mark", alt=""),
             html.Div(className="brand", children=[
                 html.Div(["GSM Dead-Zone ", html.Span("Intelligence", className="brand-x")], className="brand-t"),
-                html.Div(f"{total / 1e6:.1f} M drops below 30 % · Algeria · Mar 2023 - Mar 2024", className="brand-s"),
+                html.Div(f"{total / 1e6:.1f} M weak-signal events · Algeria · Mar 2023 - Mar 2024", className="brand-s"),
             ]),
             html.Div(className="kpis", children=[
-                kpi("k-n", "Drops started"), kpi("k-perday", "Per usable day"), kpi("k-outage", "Degraded time"),
-                kpi("k-dur", "Mean drop"), kpi("k-mob", "Moving / stationary"), kpi("k-cov", "Usable logging days"),
-                kpi("k-jump", "GPS jumps · usable days"),
+                kpi("k-n", "Weak-signal events"), kpi("k-perday", "Per day"), kpi("k-outage", "Hours of weak signal"),
+                kpi("k-dur", "Average event"), kpi("k-mob", "On the move / parked"), kpi("k-cov", "Days with data"),
+                kpi("k-jump", "GPS errors (flagged)"),
             ]),
             html.Div(className="window-label", id="window-label"),
         ]),
         html.Div(className="bias-strip", children=[
-            html.Span("i", className="bias-i"), html.B("Only drops below 30 % are logged. "),
-            "Blank map = ", html.B("no fleet evidence"), " (unknown, never good coverage) · hatched grey = ",
-            html.B("no data in time"), " (missing file or logging outage) · rates are per usable logging day.",
+            html.Span("i", className="bias-i"), html.B("What the data records: "),
+            "weak-signal events (signal below 30 %) from a vehicle fleet. ", html.B("Blank = no data"), ", never good coverage · ",
+            html.B("hatched = days without data"), " · figures are per day with data.",
         ]),
         # --- one control row: time navigation first
         html.Div(className="controls", children=[
@@ -166,8 +166,8 @@ def build(store) -> html.Div:
             html.Div(className="card side", children=[
                 html.Div(id="legend", className="legend"),
                 dcc.Tabs(id="tabs", value="inspect", className="tabs", children=[
-                    dcc.Tab(label="Inspect", value="inspect", children=html.Div(id="inspector", className="tabbody")),
-                    dcc.Tab(label="Discover", value="discover", children=html.Div(className="tabbody", children=[
+                    dcc.Tab(label="Summary", value="inspect", children=html.Div(id="inspector", className="tabbody")),
+                    dcc.Tab(label="What changed", value="discover", children=html.Div(className="tabbody", children=[
                         dcc.RadioItems(id="disc-filter", options=DISC_FILTERS, value="all", inline=True, className="seg"),
                         html.Div(id="discover-body"),
                     ])),
@@ -176,9 +176,9 @@ def build(store) -> html.Div:
                         dcc.Dropdown(id="bpreset", options=COMPARE_PRESETS, value="prev", clearable=False, searchable=False),
                         html.Div(id="compare-body"),
                     ])),
-                    dcc.Tab(label="AI", value="ai", children=html.Div(id="ai-body", className="tabbody")),
-                    dcc.Tab(label="Quality", value="dq", children=html.Div(id="dq-body", className="tabbody")),
-                    dcc.Tab(label="Method", value="method", children=html.Div(id="method-body", className="tabbody")),
+                    dcc.Tab(label="Forecast", value="ai", children=html.Div(id="ai-body", className="tabbody")),
+                    dcc.Tab(label="Data reliability", value="dq", children=html.Div(id="dq-body", className="tabbody")),
+                    dcc.Tab(label="How it works", value="method", children=html.Div(id="method-body", className="tabbody")),
                 ]),
             ]),
         ]),

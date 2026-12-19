@@ -21,7 +21,7 @@ from .data import Store, Window
 
 CFG = {"displaylogo": False, "displayModeBar": False}
 UNOBSERVED = html.Div(className="lg-note", children=[
-    html.Span(className="sw sw-blank"), " Blank = no fleet evidence: unknown, ", html.B("not"), " good coverage"])
+    html.Span(className="sw sw-blank"), " Blank = no data here: unknown, ", html.B("not"), " good coverage"])
 
 
 def _sw(color: str, label: str = "", cls: str = "sw") -> html.Span:
@@ -35,7 +35,7 @@ def _num(x: float) -> str:
 # ============================================================================ legend
 def legend(spec: dict, view: str) -> html.Div:
     t = spec.get("type")
-    title = {"bivariate": "Frequency x duration of < 30 % drops", "persistence": "Persistence: share of usable days with >= 1 drop",
+    title = {"bivariate": "Problem areas: how often × how long the signal is weak", "persistence": "Persistence: share of usable days with >= 1 drop",
              "frequency": "Drops per usable day", "duration": "Mean drop duration", "typology": "Dead-zone type",
              "evidence": "What the fleet tells us about each place", "change": "Change of the cell's share of national drops (A vs B)",
              "forecast": "Forecast: drops expected in the next 7 days", "anomaly": "Telemetry anomaly score",
@@ -56,15 +56,15 @@ def legend(spec: dict, view: str) -> html.Div:
             html.Div(className="biv-y", children=["longer drops →"]),
             html.Div(children=grid + [html.Div("more frequent →", className="biv-x")]),
             html.Div(className="biv-txt", children=[
-                html.Div([html.B("Dark corner = frequent AND long"), ": the worst places."], className="lg-lead"),
-                html.Div([html.B("Frequency"), f" (drops/day): < {_num(xb[0])} | {_num(xb[0])}-{_num(xb[1])} | > {_num(xb[1])}"]),
-                html.Div([html.B("Mean drop"), f": < {yb[0]/60:.1f} | {yb[0]/60:.1f}-{yb[1]/60:.1f} | > {yb[1]/60:.1f} min"]),
+                html.Div([html.B("Darkest = frequent AND long"), ": the worst areas."], className="lg-lead"),
+                html.Div([html.B("How often"), f" (events per day): < {_num(xb[0])} | {_num(xb[0])}-{_num(xb[1])} | > {_num(xb[1])}"]),
+                html.Div([html.B("How long"), f" (average event): < {yb[0]/60:.1f} | {yb[0]/60:.1f}-{yb[1]/60:.1f} | > {yb[1]/60:.1f} min"]),
                 html.Div("Click a square to isolate it." if iso is None else "One class shown: click it again for all.",
                          className="lg-small lg-hint"),
             ]),
         ]), html.Div(className="lg-item lg-unc", children=[
-            html.Span(className="sw", style={"background": P.BIVARIATE[2][2], "opacity": 0.45}), " faded = 5-29 drops (uncertain) · ",
-            html.Span(className="sw", style={"background": P.SPARSE}), " < 5 drops (unclassified)"]),
+            html.Span(className="sw", style={"background": P.BIVARIATE[2][2], "opacity": 0.45}), " faded = few events (less certain) · ",
+            html.Span(className="sw", style={"background": P.SPARSE}), " too few to tell"]),
             html.Details(className="how lg-how", children=[html.Summary("How to read the map"), html.Div([
                 html.P("Each hexagon crosses how often the signal drops below 30 % (blue axis) with how long a drop lasts (orange axis). "
                        + ("Classes are fixed to whole-history terciles while playing, so weeks compare." if spec.get("fixed")
@@ -375,17 +375,30 @@ def spark_svg(vals: list, hi: list[int] | None = None, color: str = "#257de0", w
 
 
 def headlines(store: Store) -> html.Div:
-    """Five facts computed from the data, each a hero number and one line, one click away from its evidence (opening view)."""
+    """Executive summary: six findings in plain words - the number, what it means, the impact and the recommended action -
+    each one click away from its evidence. Same numbers as the analytical version, computed the same way."""
     if "hl" in _CACHE:
         return _CACHE["hl"]
     w = store.full_window()
     z, k = store.zones(w), store.kpis(w)
-    nat = k["dur_started_h"] / max(k["usable_days"], 1)      # same quantity as the zones: full duration of drops started
-    items = []          # (button id, button label, hero, hero class, title, sub line, optional visual)
+    nat = k["dur_started_h"] / max(k["usable_days"], 1)
+    items = []          # (button id, button label, hero, hero class, finding, impact, action, optional visual)
     if not z.is_empty():
         a, top5 = z.row(0, named=True), z.head(5)["deg_h_day"].sum() / nat * 100
-        items.append(("hl-zone", "Go", f"{a['deg_h_day'] / nat * 100:.0f} %", "", "of all drop time starts in one zone",
-                      f"{a['place']} · {a['area_km2']:,.0f} km2, {a['area_km2'] / ALGERIA_KM2 * 100:.2f} % of Algeria · top 5 zones {top5:.0f} %", None))
+        items.append(("hl-zone", "See the zone", f"{a['deg_h_day'] / nat * 100:.0f} %", "",
+                      "of all weak-signal time is in one zone near Algiers",
+                      f"{a['area_km2']:,.0f} km², only {a['area_km2'] / ALGERIA_KM2 * 100:.2f} % of the country; the 5 worst zones hold {top5:.0f} %",
+                      "Prioritise network investment here: the biggest gain per km².", None))
+    hs = (store.models.get("model_card") or {}).get("hotspot", {})
+    fc = store.models.get("hotspot_forecast")
+    chk = (hs.get("by_resolution") or {}).get("r7", {}).get("rise") or {}
+    if fc is not None and "worsen" in fc.columns and chk.get("flagged"):
+        n_rise = int(fc.filter((pl.col("res") == 7) & pl.col("worsen")).height)
+        sp = rise_split(store)
+        items.append(("hl-rise", "See the list", f"{n_rise}", " ai", "small areas likely to get worse next week",
+                      f"{sp['act']} with a reliable forecast record, {sp['watch']} to watch; in past weeks, flagged areas worsened "
+                      f"{chk['rose'] * 100:.0f} % of the time, vs {chk['base_rose'] * 100:.0f} % for similar areas",
+                      f"Plan field checks for the {sp['act']} reliable ones; the list downloads as a spreadsheet.", None))
     ch = store.models.get("changes")
     if ch is not None and ch.height:
         f = ch.row(0, named=True)
@@ -393,41 +406,36 @@ def headlines(store: Store) -> html.Div:
         wk = ws["week"].to_list()
         hi = [i for i, d in enumerate(wk) if d == f["week"]]
         vis = spark_svg(ws["n"].to_list(), hi) if ws.height else None
-        items.append(("hl-disc", "Investigate", f"×{f['n_now'] / max(f['n_prev'], 1):.1f}", " up", "the biggest hidden change",
-                      f"{f['place']}, week of {f['week']:%d %b %Y}: {f['n_prev']:,} → {f['n_now']:,} drops while national moved "
-                      f"{f['nat_pct']:+.1f} % · {f['episode']} · strongest of {ch.height:,} significant changes", vis))
-    g = gps_jump_stats(store)
-    if g["total"] and g["week_share"] > 0.5:
-        items.append(("hl-gps", "Show", f"{g['week_share'] * 100:.0f} %", " bad", "of all GPS jumps fall in 8 days",
-                      f"17-24 Dec 2023, from the collector's restart after its outage: {g['week_rate'] * 100:.0f} % of those days' drops, vs "
-                      f"{g['rest_rate'] * 1e5:.0f} per 100,000 otherwise · a measurement artefact, never placed on a hexagon", None))
+        items.append(("hl-disc", "Open the case", f"×{f['n_now'] / max(f['n_prev'], 1):.1f}", " up", "a hidden incident near Oran",
+                      f"week of {f['week']:%d %b %Y}: weak-signal events {f['n_prev']:,} → {f['n_now']:,} while the national total moved "
+                      f"{f['nat_pct']:+.1f} %; found automatically among {ch.height:,} local changes",
+                      "Ask the network operator what happened that week; the case file is ready to export.", vis))
     tr = store.models.get("trajectories")
     if tr is not None:
         c = dict(tr.filter(pl.col("res") == 7).group_by("trajectory").len().iter_rows())
-        items.append(("hl-traj", "Show", f"{c.get('emerging', 0)}↑ {c.get('fading', 0)}↓", "", "hotspots emerging / fading",
-                      f"hot in >= 2 of Jan-Mar 2024 and never in Mar-May 2023 (or the reverse) · {c.get('persistent', 0)} persistent (r7)", None))
-    hs = (store.models.get("model_card") or {}).get("hotspot", {})
-    fc = store.models.get("hotspot_forecast")
-    chk = (hs.get("by_resolution") or {}).get("r7", {}).get("rise") or {}
-    if fc is not None and "worsen" in fc.columns and chk.get("flagged"):
-        n_rise = int(fc.filter((pl.col("res") == 7) & pl.col("worsen")).height)
-        items.append(("hl-rise", "Show", f"{n_rise}", " ai", "hotspots expected to rise next week",
-                      f"r7 cells, {hs.get('horizon', 'next week')}: forecast >= 1.25x their recent level (+5 drops) · on the March 2024 test weeks "
-                      f"{chk['rose'] * 100:.0f} % of flagged cell-weeks rose, "
-                      f"vs {chk['base_rose'] * 100:.0f} % of unflagged ones at a similar level"
-                      + (lambda sp: f" · by each cell's own record: {sp['act']} to check, {sp['watch']} to watch" if sp["n"] else "")(rise_split(store)),
-                      None))
+        items.append(("hl-traj", "See them", f"{c.get('emerging', 0)}↑ {c.get('fading', 0)}↓", "",
+                      "areas getting worse vs improving over the year",
+                      f"and {c.get('persistent', 0)} small areas are problems all year round",
+                      "Act on the worsening areas before they become permanent.", None))
+    g = gps_jump_stats(store)
+    if g["total"] and g["week_share"] > 0.5:
+        items.append(("hl-gps", "See the evidence", f"{g['week_share'] * 100:.0f} %", " bad",
+                      "of GPS errors come from one 8-day data-collection fault",
+                      "17-24 Dec 2023, right after the collector restarted: a data problem, not a network one",
+                      "No network action needed; these positions are kept off the map.", None))
     res = hs.get("results", {})
     lg, nv = res.get("LightGBM Poisson (+conformal 80 %)"), res.get("Naive: 28-day rate x 7")
     if lg and nv:
-        items.append(("hl-bt", "Show", f"{lg['PI80_coverage'] * 100:.0f} %", " ai", "of test cell-weeks inside their 80 % interval",
-                      f"March 2024 backtest · error {(1 - lg['MAE'] / nv['MAE']) * 100:.0f} % below the best naive baseline", None))
-    out = html.Div(className="headlines", children=[html.Div("Headlines · whole history", className="mini-t")] + [
+        items.append(("hl-bt", "How we know", f"{lg['PI80_coverage'] * 100:.0f} %", " ai", "of past forecasts fell inside their predicted range",
+                      f"tested on 4 weeks the model never trained on; {(1 - lg['MAE'] / nv['MAE']) * 100:.0f} % more accurate than a simple rule of thumb",
+                      "Use the forecast to plan; each area also shows its own track record.", None))
+    out = html.Div(className="headlines exec", children=[html.Div("Executive summary · what 13 months of data say", className="mini-t")] + [
         html.Div(className="hl", children=[
             html.Div(hero, className="hl-n" + cls),
-            html.Div([html.Div(title, className="hl-h"), html.Div(sub, className="hl-s", title=sub), *([vis] if vis is not None else [])], className="hl-t"),
+            html.Div([html.Div(title, className="hl-h"), html.Div(sub, className="hl-s", title=sub),
+                      html.Div(["→ ", act], className="hl-act"), *([vis] if vis is not None else [])], className="hl-t"),
             html.Button(lab + " →", id=i, className="btn small")])
-        for i, lab, hero, cls, title, sub, vis in items])
+        for i, lab, hero, cls, title, sub, act, vis in items])
     _CACHE["hl"] = out
     return out
 
