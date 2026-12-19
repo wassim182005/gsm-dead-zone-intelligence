@@ -450,6 +450,18 @@ def _track_record(store) -> str:
             f"{chk['base_rose'] * 100:.0f} % of unflagged areas of similar size: a lead, not a certainty")
 
 
+def _lift_bars(store):
+    """The forecast's backtest in two bars: how often flagged areas rose the next week, against similar unflagged areas."""
+    chk = (((store.models.get("model_card") or {}).get("hotspot", {}).get("by_resolution") or {}).get("r7", {}).get("rise") or {})
+    if chk.get("rose") is None or chk.get("base_rose") is None:
+        return html.Span()
+    row = lambda lab, v, cls: html.Div(className="lift-row", children=[
+        html.Span(lab, className="lift-k"), html.Span(className="lift-bar", children=html.Span(className=f"lift-fill {cls}", style={"width": f"{v * 100:.0f}%"})),
+        html.Span(f"{v * 100:.0f} %", className="lift-v")])
+    return html.Div(className="ex-lift", children=[row("Flagged by the forecast", chk["rose"], "on"),
+                                                    row("Similar areas, not flagged", chk["base_rose"], "off")])
+
+
 def _fleet_ratio(store) -> float:
     u = store.days.filter(pl.col("logging").is_in(["ok", "partial"]))
     m = {r["day_type"]: r["n"] for r in u.group_by("day_type").agg(pl.col("n").mean()).iter_rows(named=True)}
@@ -523,8 +535,9 @@ def exec_panel(store: Store, w: Window | None = None) -> html.Div:
             html.B(f"Fix the {first['place']} zone first:"), f" {first['deg_h_day'] / nat * 100:.0f} % of all weak-signal time on its own."])]))
     if sp["n"]:
         acts.append(html.Div(className="ex-act", children=[html.Span("B", className="ex-step"), html.Div([
-            html.B(f"Check {sp['act']} areas in the field next week."), f" The forecast flags them as likely to get worse{_track_record(store)}. "
-            f"Watch {sp['watch']} more where its record is weaker.", html.Div([html.Button("Show them on the map", id="ex-rise", className="btn small"),
+            html.B(f"Check {sp['act']} areas in the field next week."), " The forecast flags them as likely to get worse. In the backtest, "
+            "flagged areas did rise above their recent level more often:", _lift_bars(store),
+            f"A lead, not a certainty: watch {sp['watch']} more where its record is weaker.", html.Div([html.Button("Show them on the map", id="ex-rise", className="btn small"),
                                     html.Button("↓ Download the list", id="ex-dl", className="btn small")], className="ex-btns")])]))
     if f:
         acts.append(html.Div(className="ex-act", children=[html.Span("C", className="ex-step"), html.Div([

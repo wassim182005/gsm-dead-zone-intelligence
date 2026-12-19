@@ -971,9 +971,11 @@ def _when_text() -> str:
     h = STORE.hours.filter(pl.col("day").is_in(u["day"].implode())).group_by("hr").agg(pl.col("started").sum())
     work = float(h.filter(pl.col("hr").is_between(7, 18))["started"].sum()) / max(float(h["started"].sum()), 1.0)
     ratio = m.get("workday", 0) / max(m.get("weekend", 1), 1)
+    pc = {r["day_type"]: r["e"] for r in u.group_by("day_type").agg(pl.col("events_per_active_cell").mean().alias("e")).iter_rows(named=True)}
+    norm = pc.get("workday", 0) / max(pc.get("weekend", 1), 1e-9)
     return (f"A working day logs {ratio:.0f}× more events than a Friday or Saturday, and {work * 100:.0f} % happen between 07:00 "
-            "and 19:00. The events follow the fleet: fewer events can mean fewer vehicles, not better coverage. Hatched weeks are a "
-            "logging outage, not a calm period.")
+            f"and 19:00. Per area the fleet actually drove through, the gap is only {norm:.1f}×: the events follow the fleet. Hatched "
+            "weeks are a logging outage, not a calm period.")
 
 
 TOUR[TOUR_KEYS.index("when")] = ("When does it fail?", _when_text())

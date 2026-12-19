@@ -639,3 +639,14 @@ body .ctl label { text-transform:none; letter-spacing:0; font-size:13.5px; color
 body .ctl > label { font-family:var(--din); font-size:12px; color:var(--slate); }
 @media (max-width: 700px) { body .timebar .controls, body .timebar .timebox { flex-wrap:wrap; } body .timebar .controls { row-gap:8px; } }
 @media (max-width: 700px) { body .timebar .controls { flex:1 1 100%; min-width:0; } body .timebar .controls .ctl { min-width:0; max-width:100%; } }
+/* the event-bias chapter (executive view) and the forecast's backtest bars */
+.bias-card { display:none; }
+body.exec .bias-card { display:block; padding:22px 26px 10px; margin-top:16px; }
+.ex-lift { margin:6px 0 6px; display:flex; flex-direction:column; gap:3px; }
+.lift-row { display:grid; grid-template-columns:150px 1fr 40px; gap:8px; align-items:center; font-size:12.5px; }
+.lift-k { color:var(--slate); }
+.lift-bar { height:9px; background:#e6ecef; display:block; }
+.lift-fill { display:block; height:100%; }
+.lift-fill.on { background:var(--night); }
+.lift-fill.off { background:#7d8f99; }
+.lift-v { font-family:var(--din); font-weight:600; color:var(--night); text-align:right; font-variant-numeric:tabular-nums; }

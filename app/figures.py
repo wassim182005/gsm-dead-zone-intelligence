@@ -386,6 +386,23 @@ def overview_figure(days: pl.DataFrame, metric: str, ramadan: list, incidents: p
     return fig
 
 
+def fleet_bias_figure(rows: list[dict]) -> go.Figure:
+    """Event bias, shown: raw events per day and events per area the fleet drove through, both indexed to the working day.
+    The gap that survives the normalisation is the network; the rest is fleet activity."""
+    names = [r["label"] for r in rows]
+    fig = go.Figure()
+    for key, label, color in (("raw", "Weak-signal events per day", "#7d8f99"), ("norm", "Per area the fleet drove through", "#102a35")):
+        vals = [r[key] for r in rows]
+        fig.add_trace(go.Bar(x=names, y=vals, name=label, marker=dict(color=color, line=dict(width=0)), text=[f"{v:.0f}" for v in vals],
+                             textposition="outside", textfont=dict(size=13, color=P.INK), cliponaxis=False,
+                             hovertemplate="%{x}: %{y:.0f} (working day = 100)<extra>" + label + "</extra>"))
+    base_layout(fig, 250, barmode="group", bargap=0.35, bargroupgap=0.08)
+    fig.update_layout(margin=dict(l=48, r=12, t=34, b=30), legend=dict(orientation="h", yanchor="bottom", y=1.04, xanchor="left", x=0,
+                                                                         font=dict(size=12, color=P.INK)))
+    fig.update_yaxes(title=dict(text="working day = 100", font=dict(size=11, color=P.INK_2)), range=[0, 118], dtick=25)
+    return fig
+
+
 def _noon(col: str) -> pl.Expr:
     """x position of a daily bar: noon, so the bar of day D spans exactly [D, D+1) on a time axis."""
     return (pl.col(col).cast(pl.Datetime("us")) + pl.duration(hours=12)).alias("xc")

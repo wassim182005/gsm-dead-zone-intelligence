@@ -76,8 +76,28 @@ def _time_insights(store) -> dict:
     }
 
 
+def _fleet_bias(store):
+    import polars as pl
+    from . import figures as F
+    u = store.days.filter(pl.col("logging").is_in(["ok", "partial"]))
+    m = {r["day_type"]: r for r in u.group_by("day_type").agg(pl.col("n").mean(), pl.col("events_per_active_cell").mean()).iter_rows(named=True)}
+    w = m.get("workday")
+    if not w:
+        return None, ""
+    rows = [{"label": lab, "raw": m[k]["n"] / w["n"] * 100, "norm": m[k]["events_per_active_cell"] / w["events_per_active_cell"] * 100}
+            for k, lab in (("workday", "Working day (Sun-Thu)"), ("weekend", "Friday-Saturday"), ("holiday_like", "Public holiday")) if k in m]
+    we = m.get("weekend")
+    raw_x = w["n"] / we["n"] if we else 0
+    norm_x = w["events_per_active_cell"] / we["events_per_active_cell"] if we else 0
+    text = (f"A working day logs {raw_x:.1f}× more weak-signal events than a Friday or Saturday. Count only the areas the fleet actually "
+            f"drove through, and the gap shrinks to {norm_x:.1f}×: much of the difference is fleet activity, not network quality. "
+            "That is why every figure here is per day with data, and why a blank or quiet area is never proof of good coverage.")
+    return F.fleet_bias_figure(rows), text
+
+
 def build(store) -> html.Div:
     INS = _time_insights(store)
+    BIAS_FIG, BIAS_TXT = _fleet_bias(store)
     total = int(store.days["n"].sum() or 0)
     page = html.Div(id="page", className="page", children=[
         dcc.Store(id="window", data={"start": store.t0.isoformat(), "end": store.t1.isoformat()}),
@@ -204,6 +224,11 @@ def build(store) -> html.Div:
                     ]),
                     dcc.Graph(id="overview", config=GRAPH_CFG),
                 ]),
+                html.Div(className="card bias-card", id="bias", children=[
+                    html.H2("Fewer events at weekends: better signal, or fewer vehicles?", className="exec-title"),
+                    html.P(BIAS_TXT, className="exec-insight"),
+                    dcc.Graph(id="bias-chart", figure=BIAS_FIG, config={"displayModeBar": False}),
+                ]) if BIAS_FIG is not None else html.Div(),
             ]),
             html.Div(className="card side", children=[
                 html.Div(id="legend", className="legend"),
