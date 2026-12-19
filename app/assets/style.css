@@ -240,3 +240,40 @@ html { scroll-behavior:smooth; }
 .decision { border-left:4px solid #7d8794; background:#f5f7fa; padding:5px 8px; border-radius:0 6px 6px 0; margin:6px 0; }
 .decision.act { border-left-color:#c4511a; background:#fff4ec; }
 .decision.watch { border-left-color:#1b64be; background:#eef5fd; }
+/* ============ visual identity ============ */
+.brand-mark { width:30px; height:27px; flex:0 0 auto; margin-right:-6px; }
+.brand-t { font-size:17px; font-weight:750; letter-spacing:-.1px; }
+.brand-x { color:#8cc0ff; }
+.top .kpi-label { font-size:9.5px; letter-spacing:.55px; text-transform:uppercase; font-weight:600; }
+.top .kpi-value { letter-spacing:-.2px; }
+.bias-strip { background:linear-gradient(90deg, #fff4d6 0%, #fffaf0 55%); border:none; border-left:4px solid #e0a800;
+              border-radius:0 0 6px 6px; box-shadow:0 1px 0 #f0dc9c inset; }
+.present-btn { border-color:#15181c; font-weight:650; }
+.present-btn:hover { background:#15181c; color:#fff; }
+/* ============ presentation mode (projector): larger type, stronger contrast, small print hidden ============ */
+body.present { font-size:14.5px; }
+body.present .top .kpi-label { font-size:11px; color:#c4ccd5; }
+body.present .top .kpi-value { font-size:19px; }
+body.present .top .kpi-sub { font-size:11.5px; color:#dfe5eb; }
+body.present .top .wl-v { font-size:15px; }
+body.present .brand-t { font-size:19px; }
+body.present .bias-strip { font-size:13px; }
+body.present .tour-t { font-size:19px; }
+body.present .tour-body p, body.present .tour p { font-size:15px; line-height:1.45; color:#fff; }
+body.present .tour-k { font-size:12px; }
+body.present .caption { display:none; }                       /* the map's long small print: read in the panels instead */
+body.present .lg-small, body.present .lg-note, body.present .hl-s, body.present .muted { font-size:13px; color:#3b434c; }
+body.present .hl-h { font-size:14.5px; } body.present .hl-n { font-size:28px; }
+body.present .lg-title, body.present .mini-t { font-size:14.5px; }
+body.present .tabs .tab { font-size:14px; }
+body.present .st-v { font-size:18px; } body.present .st-k, body.present .st-s { font-size:12.5px; }
+body.present .ctl label { font-size:11.5px; }
+body.present .map-graph { height:calc(100vh - 318px); }
+body.present .tour[style*="flex"] ~ .main .map-graph { height:calc(100vh - 410px); }
+/* the map toolbar stays on one line at 1366 px, presentation button included */
+.map-toolbar { flex-wrap:nowrap; }
+.view-dd { width:228px; } .res-dd { width:186px; }
+.map-toolbar .btn.small { padding:5px 9px; white-space:nowrap; }
+.map-toolbar .basemap { white-space:nowrap; }
+body.present .map-toolbar .basemap { display:none; }             /* projector: no basemap switch, room for the larger type */
+body.present .top .kpi-sub { font-size:10.5px; color:#e4e9ee; }  /* keep the caveats whole, just brighter */

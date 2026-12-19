@@ -161,7 +161,7 @@ python -m pytest -q
 ```
 
 **Before a demo**, with the dashboard running, drive every callback once (all time windows, map views,
-zoom levels, compare periods, selection, discoveries, tour and tabs; 61 checks in about a minute):
+zoom levels, compare periods, selection, discoveries, tour and tabs; 62 checks in about a minute):
 
 ```bash
 python scripts/smoke_dashboard.py
@@ -182,6 +182,8 @@ python scripts/verify_drill.py            # every discovery's r7 drill-down adds
    - Outside the tour, **Space** plays and pauses, and **→ / ←** step to the next or previous
      period.
    - **Z** zooms the time window out; **R** resets.
+   - **P** (or **⛶ Present** above the map) switches to presentation mode for a projector: larger
+     type, stronger contrast, the map's small print hidden.
 
 
 | Time | Action | What to point out |

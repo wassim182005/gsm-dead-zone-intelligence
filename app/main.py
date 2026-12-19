@@ -309,8 +309,11 @@ app.clientside_callback(
     Output("daytypes", "value", allow_duplicate=True), Input("daytypes", "value"), prevent_initial_call=True)
 
 
-@app.callback(Output("window-label", "children"), Input("window", "data"), Input("hours", "value"), Input("daytypes", "value"), Input("mob", "value"))
-def window_label(wd, hours, daytypes, mob):
+# The header (window label, KPIs) and the history ribbon redraw when the MAP has been drawn, not before it: while playing,
+# the badge on the map, the header and the playhead on the ribbon then change together (the map takes ~1 s to draw).
+@app.callback(Output("window-label", "children"), Input("drawn", "data"),
+              State("window", "data"), State("hours", "value"), State("daytypes", "value"), State("mob", "value"))
+def window_label(_drawn, wd, hours, daytypes, mob):
     w = window_of(wd, hours, daytypes, mob)
     bits = [html.Div("Window", className="wl-k"), html.Div(fmt_window(w), className="wl-v")]
     extra = []
@@ -331,8 +334,8 @@ KPI_KEYS = ("n", "perday", "outage", "dur", "mob", "cov", "jump")
 
 @app.callback([Output(f"k-{k}", "children") for k in KPI_KEYS] + [Output(f"k-{k}-sub", "children") for k in KPI_KEYS]
               + [Output("k-perday-label", "children"), Output("k-outage-label", "children")],
-              Input("window", "data"), Input("hours", "value"), Input("daytypes", "value"), Input("mob", "value"))
-def kpis(wd, hours, daytypes, mob):
+              Input("drawn", "data"), State("window", "data"), State("hours", "value"), State("daytypes", "value"), State("mob", "value"))
+def kpis(_drawn, wd, hours, daytypes, mob):
     w = window_of(wd, hours, daytypes, mob)
     k = STORE.kpis(w)
     cov_txt = f"{k['usable_days']}/{k['calendar_days']}"
@@ -363,7 +366,7 @@ def kpis(wd, hours, daytypes, mob):
         fmt_n(k["n"]), per_v, f"{k['degraded_h']:,.0f} h", f"{k['mean_dur_s'] / 60:.1f} min",
         f"{k['sh_mob'] * 100:.0f}% / {k['sh_stat'] * 100:.0f}%", cov_txt, f"{k['n_jump']:,}",
         n_sub, per_sub, deg_sub, "full duration, drops started in window",
-        "rest: position missing or untrusted", cov_sub, "> 200 km/h: counted, not mapped", per_lab, "Degraded time",
+        "rest: position missing or untrusted", cov_sub, "> 200 km/h: counted, never on a hexagon", per_lab, "Degraded time",
     )
 
 
@@ -443,7 +446,8 @@ def model_frame(name: str, value_col: str, res: int, w: Window) -> pl.DataFrame 
 def biv_isolate(clicks, view, _reset, cur):
     """Legend click: isolate one bivariate class; the same square again, another view or Reset shows everything."""
     trig = ctx.triggered_id
-    if trig == "reset" or (trig == "view" and view != "bivariate"):
+    fired = set(ctx.triggered_prop_ids)
+    if "reset.n_clicks" in fired or ("view.value" in fired and view != "bivariate"):
         return None
     if trig == "view":                         # the bivariate view re-sent (tour step): keep the class it isolates
         return no_update
@@ -479,7 +483,7 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
     zoom, center = ms.get("zoom", DEFAULT_ZOOM), ms.get("center", DEFAULT_CENTER)
     res = res_for_zoom(zoom) if resmode == "auto" else int(resmode)
     vb = view_bounds(center, zoom)
-    if (ctx.triggered_id == "mapstate" and drawn and drawn.get("res") == res and drawn.get("view") == view
+    if (set(ctx.triggered_prop_ids) == {"mapstate.data"} and drawn and drawn.get("res") == res and drawn.get("view") == view
             and drawn.get("fly", 0) == (ms or {}).get("fly", 0)):
         b = drawn.get("bounds")
         if b is None or (vb[0] >= b[0] and vb[1] >= b[1] and vb[2] <= b[2] and vb[3] <= b[3]):
@@ -868,7 +872,7 @@ TOUR = [
      "The Evidence view shows what was really observed in each cell: where the signal dies (core), where it comes back (recovery, "
      "the only positive evidence of coverage), and cells only crossed while degraded. Blank means unobserved. The Quality tab opens "
      "on a measurement artefact: 97 % of the year's GPS jumps fall in 8 days after the collector restarted in December. They are "
-     "counted, but never mapped as drops."),
+     "counted, but never placed on a hexagon (only drawn in red beside a selected cell)."),
     ("From discovery to decision",
      "Back to Oran: "),
 ]
@@ -1008,56 +1012,63 @@ def finding_record(rank: int) -> dict | None:
     return rec
 
 
+NEUTRAL_FILTERS = ([0, 24], list(DAY_TYPES), "all", "auto")   # hours, day types, drop type, hexagon size
+
+
 @app.callback(Output("window", "data", allow_duplicate=True), Output("bpreset", "value", allow_duplicate=True),
               Output("view", "value", allow_duplicate=True), Output("mapstate", "data", allow_duplicate=True),
               Output("selected", "data", allow_duplicate=True), Output("tabs", "value", allow_duplicate=True),
               Output("finding", "data", allow_duplicate=True), Output("player", "disabled", allow_duplicate=True),
+              Output("hours", "value", allow_duplicate=True), Output("daytypes", "value", allow_duplicate=True),
+              Output("mob", "value", allow_duplicate=True), Output("resmode", "value", allow_duplicate=True),
               Input("hl-zone", "n_clicks"), Input("hl-disc", "n_clicks"), Input("hl-traj", "n_clicks"), Input("hl-bt", "n_clicks"),
               Input("hl-rise", "n_clicks"), Input("hl-gps", "n_clicks"), State("mapstate", "data"), prevent_initial_call=True)
 def headline_action(_z, _d, _t, _b, _r, _g, ms):
     """The opening headlines: each one click away from its evidence."""
     trig, keep = ctx.triggered_id, no_update
     if not ctx.triggered or not ctx.triggered[0].get("value"):
-        return (keep,) * 8
+        return (keep,) * 12
     fly = (ms or {}).get("fly", 0) + 1
     if trig == "hl-zone":
         r = STORE.zones(STORE.full_window()).row(0, named=True)
         ext = max(r["lon1"] - r["lon0"], (r["lat1"] - r["lat0"]) * 1.25) + 0.03
         zoom = float(min(11.5, max(7.5, math.log2(360 * MAP_W_PX / (512 * ext * 2.2)))))
         return (keep, keep, "bivariate", {"center": {"lat": r["lat"], "lon": r["lon"]}, "zoom": zoom, "fly": fly},
-                {"cell": h3.int_to_str(int(r["top_cell"])), "res": 7}, "inspect", None, True)
+                {"cell": h3.int_to_str(int(r["top_cell"])), "res": 7}, "inspect", None, True) + NEUTRAL_FILTERS
     if trig == "hl-disc":
         f = finding_record(1)
         week = datetime.fromisoformat(f["week"])
         return ({"start": week.isoformat(), "end": (week + timedelta(days=7)).isoformat()}, "prev", "change",
                 {"center": {"lat": f["lat"], "lon": f["lon"]}, "zoom": FLY_ZOOM.get(int(f["res"]), 8.0), "fly": fly},
-                {"cell": f["cell_s"], "res": int(f["res"])}, "inspect", f, True)
+                {"cell": f["cell_s"], "res": int(f["res"])}, "inspect", f, True) + NEUTRAL_FILTERS
     if trig == "hl-traj":
-        return (keep, keep, "trajectory", {"zoom": 6.2, "center": {"lat": 35.6, "lon": 3.2}, "fly": fly}, None, "inspect", None, True)
+        return (keep, keep, "trajectory", {"zoom": 6.2, "center": {"lat": 35.6, "lon": 3.2}, "fly": fly}, None, "inspect", None, True) + NEUTRAL_FILTERS
     if trig == "hl-gps":            # the outage, the jump week and the weeks around it; the evidence is in the Quality tab
-        return ({"start": "2023-12-03T00:00:00", "end": "2023-12-31T00:00:00"}, keep, "bivariate", keep, None, "dq", None, True)
+        return ({"start": "2023-12-03T00:00:00", "end": "2023-12-31T00:00:00"}, keep, "bivariate", keep, None, "dq", None, True) + NEUTRAL_FILTERS
     if trig == "hl-rise":           # the forecast map of the north with the rising cells ringed, and the list in the AI tab
-        return (keep, keep, "forecast", {"zoom": 6.1, "center": {"lat": 35.3, "lon": 3.0}, "fly": fly}, None, "ai", None, True)
+        return (keep, keep, "forecast", {"zoom": 6.1, "center": {"lat": 35.3, "lon": 3.0}, "fly": fly}, None, "ai", None, True) + NEUTRAL_FILTERS
     if trig == "hl-bt":
         return ({"start": "2024-03-10T00:00:00", "end": "2024-03-17T00:00:00"}, keep, "backtest",
-                {"zoom": 8.4, "center": {"lat": 36.55, "lon": 3.2}, "fly": fly}, None, "ai", None, True)
-    return (keep,) * 8
+                {"zoom": 8.4, "center": {"lat": 36.55, "lon": 3.2}, "fly": fly}, None, "ai", None, True) + NEUTRAL_FILTERS
+    return (keep,) * 12
 
 
 @app.callback(Output("window", "data", allow_duplicate=True), Output("bpreset", "value", allow_duplicate=True),
               Output("view", "value", allow_duplicate=True), Output("mapstate", "data", allow_duplicate=True),
               Output("selected", "data", allow_duplicate=True), Output("tabs", "value", allow_duplicate=True),
               Output("finding", "data"), Output("player", "disabled", allow_duplicate=True),
+              Output("hours", "value", allow_duplicate=True), Output("daytypes", "value", allow_duplicate=True),
+              Output("mob", "value", allow_duplicate=True), Output("resmode", "value", allow_duplicate=True),
               Input({"type": "disc-go", "index": ALL}, "n_clicks"), Input({"type": "disc-child", "index": ALL}, "n_clicks"),
               Input({"type": "cell-disc", "index": ALL}, "n_clicks"), State("mapstate", "data"), prevent_initial_call=True)
 def investigate(go_clicks, child_clicks, cell_clicks, ms):
     """One click: the change week as window A, the week before as B, the change map, fly there, select the cell, open the case."""
     trig = ctx.triggered_id
     if not trig or not ctx.triggered or not ctx.triggered[0].get("value"):
-        return (no_update,) * 8
+        return (no_update,) * 12
     f = finding_record(trig["index"])
     if f is None:
-        return (no_update,) * 8
+        return (no_update,) * 12
     if trig["type"] == "disc-child" and f.get("child"):
         cell_s, res, zoom = f["child"], 6, 10.3
         lat, lon = h3.cell_to_latlng(cell_s)
@@ -1066,19 +1077,20 @@ def investigate(go_clicks, child_clicks, cell_clicks, ms):
     ms = {**(ms or {}), "center": {"lat": lat, "lon": lon}, "zoom": zoom, "fly": (ms or {}).get("fly", 0) + 1}
     week = datetime.fromisoformat(f["week"])
     win = {"start": week.isoformat(), "end": (week + timedelta(days=7)).isoformat()}
-    return win, "prev", "change", ms, {"cell": cell_s, "res": res}, "inspect", f, True
+    # the discovery was tested on all hours, day types and drop types: open it in that state, so card and map agree
+    return (win, "prev", "change", ms, {"cell": cell_s, "res": res}, "inspect", f, True) + NEUTRAL_FILTERS
 
 
 # ============================================================================ time views
-@app.callback(Output("ribbon", "figure"), Input("window", "data"))
-def ribbon(wd):
+@app.callback(Output("ribbon", "figure"), Input("drawn", "data"), State("window", "data"))
+def ribbon(_drawn, wd):
     return F.ribbon_figure(STORE.days, parse_ts(wd["start"]), parse_ts(wd["end"]))
 
 
 @app.callback(Output("overview", "figure"), Input("ov-metric", "value"), Input("window", "data"), Input("hours", "value"),
               Input("daytypes", "value"), Input("mob", "value"))
 def overview(metric, wd, hours, daytypes, mob):
-    if ctx.triggered_id == "window":
+    if set(ctx.triggered_prop_ids) == {"window.data"}:     # only the window moved (Reset / tour change several inputs)
         p = Patch()
         p["layout"]["xaxis"]["range"] = [wd["start"], wd["end"]]
         return p
@@ -1148,9 +1160,11 @@ def zoom(wd, metric, sel, hours, daytypes, mob):
     unit = "hour"
     if w.span_hours > 24 * 31:                       # long windows: exact daily totals of the hourly split
         h = h.group_by("day").agg(pl.col("started").sum(), pl.col("active").sum(), pl.col("outage_s").sum(),
-                                  (pl.col("logging") != "ok").sum().alias("bad")).with_columns(
+                                  (pl.col("logging") != "ok").sum().alias("bad"), pl.len().alias("n_rows")).with_columns(
             pl.col("day").cast(pl.Datetime("ms")).alias("hour"),
-            pl.when(pl.col("bad") >= 6).then(pl.lit("gap")).otherwise(pl.lit("ok")).alias("logging")).sort("hour")
+            # a day is 'no data' when >= 6 of its hours, or >= a quarter of the hours the filter keeps, were not logged
+            # (an 07-09 filter keeps 2 hours: a missing day must stay hatched, never become a zero)
+            pl.when((pl.col("bad") >= 6) | (pl.col("bad") * 4 >= pl.col("n_rows"))).then(pl.lit("gap")).otherwise(pl.lit("ok")).alias("logging")).sort("hour")
         title = title.replace("hourly", "daily") + " (hourly at 31 days or less)"
         metric = "started" if metric == "active" else metric   # 'active' is not additive over hours
         unit = "day"
@@ -1177,7 +1191,7 @@ def calendar(metric, wd, hours, daytypes):
     s, e = parse_ts(wd["start"]), parse_ts(wd["end"])
     shape = [dict(type="rect", xref="x", yref="paper", x0=s - timedelta(hours=12), x1=e - timedelta(hours=12), y0=0, y1=1,
                   line=dict(color=P.ORANGE, width=1.5), fillcolor="rgba(0,0,0,0)")] if (s, e) != (STORE.t0, STORE.t1) else []
-    if ctx.triggered_id == "window":
+    if set(ctx.triggered_prop_ids) == {"window.data"}:     # only the window moved (Reset / tour change several inputs)
         p = Patch()
         p["layout"]["shapes"] = shape
         return p

@@ -26,7 +26,7 @@ Every number here was produced by the code in this repository (`reports/*.json`,
 - **Bias.**
   - 63 days have no file and 8 are a logging outage: all are drawn as *no data* and excluded from
     every rate.
-  - 38,962 GPS jumps are shown in red, counted in national totals, and never mapped. The header KPI
+  - 38,962 GPS jumps are shown in red beside a selected cell, counted in national totals, and never placed on a hexagon. The header KPI
     counts the 35,741 that fall on usable logging days. The other 3,221 fall on outage days, 3,208 of
     them on 17 Dec, when logging resumed.
   - **97 % of them fall in 8 days: 17–24 Dec 2023.** That window starts when the collector restarted
@@ -55,7 +55,7 @@ Every number here was produced by the code in this repository (`reports/*.json`,
 - the national forecast's holiday adjustment, plotted;
 - an 8-step guided tour that sets the whole state at each step, every filter included.
 
-All of it is regression-tested: 21 unit tests, and 61 end-to-end checks of the running app, plus a
+All of it is regression-tested: 21 unit tests, and 62 end-to-end checks of the running app, plus a
 headless-Chrome pass.
 
 **Contents:**
@@ -684,7 +684,8 @@ The comparison is computed only while its tab is open, so it never slows ▶ Pla
   - Space plays and pauses;
   - ← → step the period, or the tour when it is open;
   - T starts the tour, Esc closes it;
-  - Z zooms the time window out, R resets.
+  - Z zooms the time window out, R resets;
+  - P toggles presentation mode for a projector (larger type, stronger contrast, small print hidden).
 
   Keys are ignored while typing in a field.
 - **Filters:** stationary vs moving drops, hour of day, day types, hex size (auto by zoom, or
@@ -1043,8 +1044,13 @@ step.
   | 34 | a sub-day window entirely outside the hour filter gave a blank map read as "no drop" | the map and the zoom say the filter excludes the whole window |
   | 35 | the trajectory map's "recurring" (green) and "sporadic" (grey) were ΔE 3.5 apart for protanopes | recurring is purple #7b3294: every pair of the five classes passes the CVD (ΔE ≥ 8) and normal-vision (≥ 15) checks of a palette validator |
   | 36 | the "22 emerging / 12 fading" headline led to a map where those r7 cells were invisible at its zoom | the 34 r7 cells are drawn as dots on top of the hexagons at any zoom, each one click from its inspector |
+  | 37 | under a narrow hour filter (07-09) the zoom chart drew missing days as zeros (a day was "no data" only if >= 6 of its hours were) | a day is no data when >= 6, or >= a quarter, of the hours the filter keeps were not logged; verified in the browser (69 days hatched) |
+  | 38 | after Reset or a tour step, the overview and calendar could keep the previous metric or filter note: they patched only the time range when several inputs changed at once | a chart patches only when the window is the sole change, otherwise it is rebuilt; the same fix for the map's pan shortcut and the legend isolation |
+  | 39 | an investigation opened with filters on showed tested whole-data numbers next to filtered map statistics | headlines and Investigate open with neutral filters; with filters re-applied, the case card says its numbers are as tested |
+  | 40 | while playing, the header and the history ribbon ran ~1 s ahead of the map | they redraw when the map has been drawn, so badge, header and playhead change together |
+  | 41 | "GPS jumps: counted, not mapped" while they are drawn in red beside a selected cell | "counted, never placed on a hexagon" everywhere |
 
-  In all, 61 checks drive 266 callbacks of the running app over HTTP. A headless-Chrome pass
+  In all, 62 checks drive 270 callbacks of the running app over HTTP. A headless-Chrome pass
   clicks through the same flows. One bug was found only in the real browser and is now asserted:
   64-bit ids inside the investigated finding rounded by JavaScript.
 - **Randomised robustness test** (`scripts/fuzz_dashboard.py [n] [seed]`). It draws random

@@ -296,7 +296,12 @@ def inspector(store: Store, cell: int, res: int, w: Window, seg: dict | None = N
     if seg:
         head = html.Div([head, segment_card(seg)])
     if finding:
-        head = html.Div([finding_card(store, finding), head])
+        note = []
+        if not (w.simple and len(set(w.day_types)) == 3):      # the card states the test; the stats below follow the filters
+            note = [html.Div("Filters are on: this card shows the discovery as tested (all hours, day types and drop types); the map "
+                             "and the cell statistics below follow your filters. Reset or Investigate again to see them agree.",
+                             className="lg-small lg-warn")]
+        head = html.Div([*note, finding_card(store, finding), head])
     if metrics.is_empty() or ev.is_empty():
         m0 = metrics.to_dicts()[0] if metrics.height else {}
         if store.usable_days(w).len() == 0:
@@ -390,7 +395,7 @@ def headlines(store: Store) -> html.Div:
     if g["total"] and g["week_share"] > 0.5:
         items.append(("hl-gps", "Show", f"{g['week_share'] * 100:.0f} %", " bad", "of all GPS jumps fall in 8 days",
                       f"17-24 Dec 2023, from the collector's restart after its outage: {g['week_rate'] * 100:.0f} % of those days' drops, vs "
-                      f"{g['rest_rate'] * 1e5:.0f} per 100,000 otherwise · a measurement artefact, never mapped", None))
+                      f"{g['rest_rate'] * 1e5:.0f} per 100,000 otherwise · a measurement artefact, never placed on a hexagon", None))
     tr = store.models.get("trajectories")
     if tr is not None:
         c = dict(tr.filter(pl.col("res") == 7).group_by("trajectory").len().iter_rows())

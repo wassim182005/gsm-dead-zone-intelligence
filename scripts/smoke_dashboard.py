@@ -1049,6 +1049,31 @@ def _final_review():
 check("final design review fixes (AI resolution, hour filter, reset, play, anomaly)", _final_review)
 
 
+def _codex_round3():
+    # 1. a narrow hour filter keeps missing days hatched in the daily zoom, never zeros
+    z = call("zoom.figure", {**S, "window.data": FULL, "hours.value": [7, 9]}, ("hours.value",), "zoom 07-09 h")["zoom.figure"]
+    nd = [t for t in z["data"] if "No data" in (t.get("name") or "")]
+    n_nd = (len(nd[0]["x"]) if isinstance(nd[0]["x"], list) else 1) if nd else 0
+    expect(n_nd >= 60, f"07-09 h filter: only {n_nd} no-data days hatched in the daily zoom")
+    # 2. several inputs changed at once (Reset, tour): the overview is rebuilt, not just re-ranged
+    ov = call("overview.figure", {**S, "window.data": FULL, "hours.value": [0, 24], "mob.value": "all", "ov-metric.value": "n"},
+              ("window.data", "hours.value", "mob.value"), "overview after reset")["overview.figure"]
+    expect(isinstance(ov, dict) and "data" in ov and "layout" in ov, "overview after a multi-input change must be rebuilt, not patched")
+    # 3. an investigation opens with neutral filters, whatever was set before
+    ids = [{"id": {"index": 1, "type": "disc-go"}, "property": "n_clicks", "value": 1}]
+    vals = {**S, "hours.value": [7, 9], "mob.value": "stationary", '{"index":["ALL"],"type":"disc-go"}.n_clicks': ids,
+            '{"index":["ALL"],"type":"disc-child"}.n_clicks': []}
+    inv = call("window.data", vals, ('{"index":1,"type":"disc-go"}.n_clicks',), "investigate with filters", hint="disc-go")
+    expect(inv.get("hours.value") == [0, 24] and inv.get("mob.value") == "all", f"investigate keeps the filters: {inv.get('hours.value')}")
+    card = texts(call("inspector.children", {**S, "hours.value": [7, 9], "window.data": inv["window.data"], "selected.data": inv["selected.data"],
+                                             "finding.data": inv["finding.data"]}, ("hours.value",), "case card with filters re-applied"))
+    expect("Filters are on" in card, "the case card should say its numbers are as tested when filters are re-applied")
+    return f"07-09 h: {n_nd} missing days stay hatched · overview rebuilt after Reset/tour · Investigate resets filters · card flags re-applied filters"
+
+
+check("browser review round 3 (hour-filter gaps, stale charts, filtered investigations)", _codex_round3)
+
+
 def _split():
     import re as _re
     r = call("map.figure", {**S, "view.value": "forecast", "mapstate.data": {"zoom": 6.1, "center": {"lat": 35.3, "lon": 3.0}}},

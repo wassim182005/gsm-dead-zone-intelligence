@@ -67,6 +67,7 @@ def build(store) -> html.Div:
         dcc.Interval(id="player", interval=3000, disabled=True),       # 3 s a step: the map (~1.2 s to draw) stays on screen
         # --- slim product header: brand, the seven KPIs, the window
         html.Header(className="top", children=[
+            html.Img(src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 36'><polygon points='10,1 19,6 19,16 10,21 1,16 1,6' fill='%232a73c6'/><polygon points='30,1 39,6 39,16 30,21 21,16 21,6' fill='%23dc6b24'/><polygon points='20,15 29,20 29,30 20,35 11,30 11,20' fill='%23ffffff' fill-opacity='0.95'/><polygon points='20,17.5 27,21.5 27,29 20,33 13,29 13,21.5' fill='%2327341e'/></svg>", className="brand-mark", alt=""),
             html.Div(className="brand", children=[
                 html.Div(["GSM Dead-Zone ", html.Span("Intelligence", className="brand-x")], className="brand-t"),
                 html.Div(f"{total / 1e6:.1f} M drops below 30 % · Algeria · Mar 2023 - Mar 2024", className="brand-s"),
@@ -127,6 +128,8 @@ def build(store) -> html.Div:
                         dcc.RadioItems(id="basemap", value="streets", inline=True, className="basemap",
                                        options=[{"label": " Streets", "value": "streets"}, {"label": " Offline", "value": "none"}]),
                         html.Button("Clear selection", id="clear", className="btn small"),
+                        html.Button("⛶ Present", id="present", className="btn small present-btn",
+                                    title="Presentation mode for a projector: larger type, stronger contrast, small print hidden (key P)"),
                         html.Button("👁 Normal vision", id="cvd", className="btn small cvd-btn",
                                     title="Preview the whole dashboard as seen with deuteranopia, protanopia or tritanopia "
                                           "(Machado et al. 2009 simulation): the colour classes must stay distinct"),
