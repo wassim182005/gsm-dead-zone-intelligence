@@ -391,7 +391,7 @@ def fleet_bias_figure(rows: list[dict]) -> go.Figure:
     The gap that survives the normalisation is the network; the rest is fleet activity."""
     names = [r["label"] for r in rows]
     fig = go.Figure()
-    for key, label, color in (("raw", "Weak-signal events per day", "#7d8f99"), ("norm", "Per active area (≥ 1 event that day)", "#102a35")):
+    for key, label, color in (("raw", "Weak-signal events per day", "#7d8f99"), ("norm", "Per active area (≥ 1 event that day)", "#b8501b")):
         vals = [r[key] for r in rows]
         fig.add_trace(go.Bar(x=names, y=vals, name=label, marker=dict(color=color, line=dict(width=0)), text=[f"{v:.0f}" for v in vals],
                              textposition="outside", textfont=dict(size=13, color=P.INK), cliponaxis=False,

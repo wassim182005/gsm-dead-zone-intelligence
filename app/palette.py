@@ -52,7 +52,7 @@ TYPOLOGY_COLORS = {
 EVIDENCE_COLORS = {
     "core": ORANGE, "edge": AQUA, "recovery": BLUE, "pass": "#a6a6a6", "sparse": SPARSE,
 }
-DAYTYPE_COLORS = {"workday": "#519ced", "weekend": "#9dc8f7", "holiday_like": ORANGE}
+DAYTYPE_COLORS = {"workday": "#1f5fb0", "weekend": "#62a8ee", "holiday_like": "#e8692a"}   # validated: lightness, chroma, CVD ΔE 21+
 MOB_COLORS = {"stationary": AQUA, "mobile": VIOLET, "unknown": "#a6a6a6"}
 
 FONT = 'Bahnschrift, "DIN Alternate", "D-DIN", "Barlow Semi Condensed", "Segoe UI", system-ui, sans-serif'

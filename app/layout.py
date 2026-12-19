@@ -70,7 +70,7 @@ def _time_insights(store) -> dict:
         "zoom": ("Pick a day on the strip under the map or in the calendar to see it hour by hour; at 12 hours or less, every single "
                  "event appears as its own bar, from the moment the signal is lost to the moment it comes back."),
         "rhythm": (f"{work * 100:.0f} % of events happen between 07:00 and 19:00, when vehicles are on the road; the peak is at "
-                   f"{peak:02d}:00 and nights are almost empty ({night * 100:.1f} %). Pick a day or a period: it is drawn in blue against the 13-month average in orange."),
+                   f"{peak:02d}:00 and nights are almost empty ({night * 100:.1f} %). Pick a day or a period: it is drawn in blue against the 13-month average (grey dashed line)."),
         "calendar": ("One column per day, one row per hour: the dark band is the working day, the pale stripes are Fridays and "
                      "Saturdays, the grey blocks are days without data. Click any day to open it everywhere."),
     }

@@ -2,6 +2,8 @@
 
 > **Business edition (branch `secondary`).** The same data, numbers and models as `main`, presented for executives. It opens on an **executive view** that answers three questions on one screen - *where are the biggest problems, how serious are they, what should we do next* - beside a dominant map, with a **5-step story** (T), whose history step scrolls to the 13-month chart. Scrolling down tells the time story in plain words: 13 months day by day, an hour-by-hour zoom down to single events, the daily rhythm (selected period vs the 13-month average, peak hour marked) and a calendar of every hour, each with a one-line, data-driven reading; the selected dates stay visible in the header, the panel, the timeline and the calendar. **⇄ Explore the full data** (or E) opens the complete analytical dashboard. The analytical edition is on `main`.
 
+> **Jury quick start (5 minutes).** Run the app (see *1. Quick start*) and press **▶ The story in 5 steps**: where the problems are, how serious, when they happen (the 13-month history), a hidden incident near Oran, and what to do next. Then: click any day on the 13-month trace at the top (every chart follows), press **Show** on a zone, scroll down for the history, the fleet-bias evidence (4.1× fewer events at weekends shrinks to 1.8× per active area), the daily rhythm and the calendar. **⇄ Explore the full data** opens the complete analytical dashboard (compare periods, forecast tab, data reliability). Without WebGL 2 the map is drawn as SVG; without internet the offline basemap is used.
+
 An interactive dashboard that turns one year of fleet telemetry (16.1 M "Signal GSM < 30 %" events,
 Mar 2023 – Mar 2024) into an honest picture of **where, when and how badly** the GSM signal fails,
 and of **how much we actually know** about each place and hour.
@@ -179,7 +181,7 @@ python scripts/verify_drill.py            # every discovery's r7 drill-down adds
    keep the browser zoom at 100 %. The map fits itself to the screen; 1366 × 768 and larger work.
 2. Run `python scripts/smoke_dashboard.py`: every check must say PASS.
 3. No internet? The basemap switches to **Offline** by itself; everything else is local.
-4. Either follow the table below, or press **🎬 Tour** and click *Next* through the eight steps.
+4. In this business edition the app opens on the executive view: press **▶ The story in 5 steps** (or **T**) and click *Next*. The table below is the deeper analytical walkthrough, reached with **⇄ Explore the full data** (or **E**).
 5. **Keyboard:**
    - **T** starts the tour; **→ / ←** move through it and **Esc** closes it.
    - Outside the tour, **Space** plays and pauses, and **→ / ←** step to the next or previous

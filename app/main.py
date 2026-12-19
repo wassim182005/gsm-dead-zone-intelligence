@@ -932,7 +932,7 @@ def time_readings(wd, hours, daytypes, mob):
     if sb and not full:
         r = (tot / sb[0] - 1) * 100
         rhythm += (f" A day here has {abs(r):.0f} % {'more' if r >= 0 else 'fewer'} events than the 13-month average day "
-                   f"(peak {sb[1]:02d}:00): blue is this period, orange the average.")
+                   f"(peak {sb[1]:02d}:00): blue is this period, the grey dashed line the average.")
     if not plain:
         rhythm += " Filters are on: the curves follow them."
     if w.span_hours <= 12:
@@ -1297,6 +1297,8 @@ def profile_hour(wd, daytypes, mob, mode):
     what = {"all": "drops", "stationary": "stationary drops", "mobile": "moving drops"}[w.mob]
     fig = F.profile_figure(a, None if same else b, "Selected period" if not same else "13-month average", "13-month average", "hr",
                            "per_day", f"{what} per day (days with data)", "line")
+    if len(fig.data) > 1:                            # the average is a reference: neutral grey, dashed (orange means holiday days)
+        fig.data[1].line.color, fig.data[1].line.dash, fig.data[1].marker.color = "#7d8f99", "dash", "#7d8f99"
     # the story of the day on the chart itself: the working-day band and the peak hour of the selected period
     fig.add_vrect(x0=6.5, x1=18.5, fillcolor=P.BLUE, opacity=0.06, line_width=0, layer="below",
                   annotation_text="working day 07:00-19:00", annotation_position="bottom right",
