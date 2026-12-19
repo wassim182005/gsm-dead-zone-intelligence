@@ -899,7 +899,7 @@ check("compare: one-click suggestions", _cmp_suggest)
 
 def _drill_decision():
     import datetime as _dt
-    tour = call("window.data", {**S, "tour.data": 3, "mapstate.data": S["mapstate.data"]}, ("tour.data",), "tour last step", hint="tour")
+    tour = call("window.data", {**S, "tour.data": 4, "mapstate.data": S["mapstate.data"]}, ("tour.data",), "tour last step", hint="tour")
     t7 = texts(tour.get("tour-text.children"))
     sel = tour.get("selected.data") or {}
     expect(tour.get("view.value") == "forecast" and sel.get("res") == 7, f"tour step 8 should open an r7 cell on the forecast map: {sel}")
@@ -1011,7 +1011,7 @@ def _live_review():
                                             "selected.data": {"cell": "873823041ffffff", "res": 7}}, ("selected.data",), "inspector, no-data week"))
     expect("no logging data" in ins and "Forecast in context" in ins, f"no-data inspector: {ins[:160]}")
     # 4. the isolated drop and the decision, spelled out on the map
-    # business edition: a 4-step story without the drop step; the drop callout is asserted on main
+    # business edition: a 5-step story without the drop step; the drop callout is asserted on main
     m8 = call("map.figure", {**S, "view.value": "forecast", "selected.data": {"cell": "873823041ffffff", "res": 7},
                              "mapstate.data": {"zoom": 9.3, "center": {"lat": 35.62, "lon": -0.69}}}, ("view.value",), "decision callout")
     ann8 = json.dumps(m8["map.figure"]["layout"].get("annotations", []))

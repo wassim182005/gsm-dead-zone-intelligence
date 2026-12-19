@@ -20,7 +20,7 @@ from . import palette as P
 from .data import Store, Window
 
 CFG = {"displaylogo": False, "displayModeBar": False}
-UNOBSERVED = html.Div(className="lg-note", children=[
+UNOBSERVED = html.Div(className="lg-note lg-blank", children=[
     html.Span(className="sw sw-blank"), " Blank = no data here: unknown, ", html.B("not"), " good coverage"])
 
 
@@ -441,6 +441,21 @@ def headlines(store: Store) -> html.Div:
     return out
 
 
+def _track_record(store) -> str:
+    """The forecast's own record, in plain words: how often flagged areas really got worse, against similar areas."""
+    chk = (((store.models.get("model_card") or {}).get("hotspot", {}).get("by_resolution") or {}).get("r7", {}).get("rise") or {})
+    if chk.get("rose") is None or chk.get("base_rose") is None:
+        return ""
+    return (f": in past weeks {chk['rose'] * 100:.0f} % of flagged areas did, vs {chk['base_rose'] * 100:.0f} % of similar areas. "
+            "A lead, not a certainty")
+
+
+def _fleet_ratio(store) -> float:
+    u = store.days.filter(pl.col("logging").is_in(["ok", "partial"]))
+    m = {r["day_type"]: r["n"] for r in u.group_by("day_type").agg(pl.col("n").mean()).iter_rows(named=True)}
+    return m.get("workday", 0) / max(m.get("weekend", 1), 1)
+
+
 def exec_panel(store: Store, w: Window | None = None) -> html.Div:
     """Executive view: the three questions a decision-maker asks, answered with the same numbers as the analysis - for the
     whole 13 months, or for the period selected on the timelines (then the zones and the daily hours are those of the period)."""
@@ -505,20 +520,21 @@ def exec_panel(store: Store, w: Window | None = None) -> html.Div:
     acts = []
     if first:
         acts.append(html.Div(className="ex-act", children=[html.Span("A", className="ex-step"), html.Div([
-            html.B(f"Fix the {first['place']} zone first."), f" It alone holds {first['deg_h_day'] / nat * 100:.0f} % of all weak-signal time."])]))
+            html.B(f"Fix the {first['place']} zone first:"), f" {first['deg_h_day'] / nat * 100:.0f} % of all weak-signal time on its own."])]))
     if sp["n"]:
         acts.append(html.Div(className="ex-act", children=[html.Span("B", className="ex-step"), html.Div([
-            html.B(f"Send field checks to {sp['act']} areas next week"), f", and watch {sp['watch']} more: the forecast expects them to "
-            "get worse.", html.Div([html.Button("Show them on the map", id="ex-rise", className="btn small"),
+            html.B(f"Check {sp['act']} areas in the field next week."), f" The forecast flags them as likely to get worse{_track_record(store)}. "
+            f"Watch {sp['watch']} more where its record is weaker.", html.Div([html.Button("Show them on the map", id="ex-rise", className="btn small"),
                                     html.Button("↓ Download the list", id="ex-dl", className="btn small")], className="ex-btns")])]))
     if f:
         acts.append(html.Div(className="ex-act", children=[html.Span("C", className="ex-step"), html.Div([
-            html.B("Ask the operator about the Oran incident."), " Its case file is ready.",
+            html.B("Ask the operator about the Oran incident."), " The case file is ready.",
             html.Div(html.Button("Open the case", id="ex-disc", className="btn small"), className="ex-btns")])]))
     blocks.append(html.Div(className="ex-block ex-next", children=[html.Div([html.Span("3", className="ex-qn"), html.Span("What should we do next?")], className="ex-q"), *acts]))
     out = html.Div(className="exec-panel", children=blocks + [
-        html.P("Blank map areas have no data: unknown, not good coverage. "
-               + ("Figures cover Mar 2023 - Mar 2024, per day with data." if full else "Actions A-C are for the whole 13 months."),
+        html.P([html.B("Read with care. "), "These are weak-signal events reported by a vehicle fleet, so they follow where and when "
+                f"vehicles drive (a working day logs about {_fleet_ratio(store):.0f}× a Friday or Saturday). Blank map areas are unknown, "
+                "not good coverage. " + ("Figures are per day with data, Mar 2023 - Mar 2024." if full else "Actions A-C are for the whole 13 months.")],
                className="ex-foot")])
     _CACHE[key] = out
     return out

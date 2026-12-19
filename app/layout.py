@@ -83,6 +83,7 @@ def build(store) -> html.Div:
         dcc.Store(id="window", data={"start": store.t0.isoformat(), "end": store.t1.isoformat()}),
         dcc.Store(id="mapstate", data={"zoom": 4.6, "center": {"lat": 31.0, "lon": 2.6}}),
         dcc.Store(id="selected", data=None),
+        dcc.Store(id="tour-scroll", data=None),
         dcc.Store(id="xmode", data=True),              # the executive view is on (keys.js keeps it in step with the body class)
         dcc.Store(id="seg", data=None),                 # one isolated drop (start -> end) of the selected cell
         dcc.Store(id="finding", data=None),             # the discovery being investigated
@@ -109,12 +110,13 @@ def build(store) -> html.Div:
             html.Div(className="window-label", id="window-label"),
             html.Div(className="exec-head", children=[
                 html.Div("Where the mobile signal fails, how serious it is, and what to do next", className="exec-tagline"),
-                html.Button("▶ The story in 4 steps", id="story-open", className="btn exec-story"),
+                html.Button("▶ The story in 5 steps", id="story-open", className="btn exec-story"),
                 html.Button("⇄ Explore the full data", id="explore", className="btn exec-explore",
                             title="Switch between this executive view and the complete analytical dashboard"),
             ]),
         ]),
         # --- one control row: time navigation first
+        html.Div(className="timebar", children=[
         html.Div(className="controls", children=[
             html.Div(className="ctl", children=[html.Label("Time window"), html.Div(className="timebox", children=[
                 html.Button("◀", id="step-prev", className="btn small step", title="Previous period of the same length", **{"aria-label": "Previous period"}),
@@ -145,6 +147,7 @@ def build(store) -> html.Div:
             html.Div(className="rb-k", children=[html.B("13 months, day by day"), html.Span("Click a day or drag across a period")]),
             dcc.Graph(id="ribbon", className="rb-g", config={"displayModeBar": False, "doubleClick": False}),
             html.A("See the time story", href="#hist", className="rb-go", title="Jump to the history, the hourly zoom, the daily rhythm and the calendar"),
+        ]),
         ]),
         html.Div(className="bias-strip", children=[
             html.Span("i", className="bias-i"), html.B("What the data records: "),
@@ -191,7 +194,7 @@ def build(store) -> html.Div:
                 ]),
                 html.Div(className="card hist-card", id="hist", children=[
                     html.H2(className="exec-title", children="When does the signal fail? 13 months, day by day"),
-                    html.P(INS["history"], className="exec-insight"),
+                    html.P(INS["history"], id="ins-history", className="exec-insight"),
                     html.Div(className="row-head", children=[
                         html.H3("History · brush to set the window (every view follows)"),
                         dcc.RadioItems(id="ov-metric", value="n", inline=True, className="seg",
@@ -223,7 +226,7 @@ def build(store) -> html.Div:
         html.Div(className="row2", children=[
             html.Div(className="card", children=[
                 html.H2(className="exec-title", children="Zoom in: hour by hour, down to each event"),
-                html.P(INS["zoom"], className="exec-insight"),
+                html.P(INS["zoom"], id="ins-zoom", className="exec-insight"),
                 html.Div(className="row-head", children=[
                     html.H3("Zoom · hours to single drops (split at hour & midnight)"),
                     dcc.RadioItems(id="zoom-metric", value="outage", inline=True, className="seg",
@@ -233,7 +236,7 @@ def build(store) -> html.Div:
             ]),
             html.Div(className="card", children=[
                 html.H2(className="exec-title", children="What time of day?"),
-                html.P(INS["rhythm"], className="exec-insight"),
+                html.P(INS["rhythm"], id="ins-rhythm", className="exec-insight"),
                 html.Div(className="row-head", children=[
                     html.H3("Daily rhythm"),
                     dcc.RadioItems(id="rhythm-mode", value="window", inline=True, className="seg",
@@ -245,7 +248,7 @@ def build(store) -> html.Div:
         ]),
         html.Div(className="card cal-card", children=[
             html.H2(className="exec-title", children="Every hour of the year at a glance"),
-            html.P(INS["calendar"], className="exec-insight"),
+            html.P(INS["calendar"], id="ins-cal", className="exec-insight"),
             html.Div(className="row-head", children=[
                 html.H3("Calendar: every hour of the 13-month log (click a day to open it)"),
                 dcc.RadioItems(id="cal-metric", value="outage", inline=True, className="seg",

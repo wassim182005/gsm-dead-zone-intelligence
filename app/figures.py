@@ -20,7 +20,7 @@ WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 def base_layout(fig: go.Figure, height: int, **kw) -> go.Figure:
     fig.update_layout(
         height=height, margin=dict(l=48, r=12, t=28, b=28), paper_bgcolor=P.SURFACE, plot_bgcolor=P.SURFACE,
-        font=dict(family=P.FONT, size=12, color=P.INK), hoverlabel=dict(font=dict(family=P.FONT, size=12)),
+        font=dict(family=P.FONT, size=13, color=P.INK), hoverlabel=dict(font=dict(family=P.FONT, size=13)),
         legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="right", x=1, font=dict(color=P.INK_2)),
         **kw,
     )
@@ -261,7 +261,7 @@ def _add_segments(fig: go.Figure, segs: pl.DataFrame, jumps: pl.DataFrame | None
 
 # ============================================================================ time
 def overview_figure(days: pl.DataFrame, metric: str, ramadan: list, incidents: pl.DataFrame | None = None,
-                    fade: set | None = None, note: str | None = None) -> go.Figure:
+                    fade: set | None = None, note: str | None = None, simple: bool = False) -> go.Figure:
     col, title, fmt = {
         "n": ("n", "Drop events per day", ",.0f"),
         "outage_h": ("outage_h", "Outage hours per day", ",.0f"),
@@ -282,7 +282,7 @@ def overview_figure(days: pl.DataFrame, metric: str, ramadan: list, incidents: p
             x=nd["xc"], y=[ymax] * nd.height, name="No data (missing file / outage)",
             marker=dict(color="rgba(0,0,0,0)", line=dict(width=0), pattern=dict(shape="/", fgcolor=P.NODATA, bgcolor="rgba(0,0,0,0)", size=6, solidity=0.35)),
             customdata=nd["logging"], hovertemplate="%{x|%a %d %b %Y}<br><b>NO DATA</b> (%{customdata}) - not zero outages<extra></extra>"))
-    if incidents is not None and incidents.height:
+    if incidents is not None and incidents.height and not simple:
         # screening aid, not proof: neutral ink markers, direction by shape; one legend entry for both shapes
         first = True
         for sign, sym, color, what in ((1, "triangle-up", P.INK, "more"), (-1, "triangle-down", P.INK_2, "fewer")):
@@ -301,8 +301,9 @@ def overview_figure(days: pl.DataFrame, metric: str, ramadan: list, incidents: p
         fig.add_vrect(x0=a, x1=b + timedelta(days=1), fillcolor="#f2a600", opacity=0.08, line_width=0,
                       annotation_text="Ramadan", annotation_position="top left", annotation_font=dict(size=10, color=P.INK_2))
     # the GPS-jump week (Quality tab): 97 % of all jumps, from the collector's restart on 17 Dec to 24 Dec 2023
-    fig.add_vrect(x0=datetime(2023, 12, 17), x1=datetime(2023, 12, 25), fillcolor=P.RED, opacity=0.10, line_width=0,
-                  annotation_text="GPS jumps", annotation_position="top right", annotation_font=dict(size=10, color=P.RED))
+    if not simple:
+        fig.add_vrect(x0=datetime(2023, 12, 17), x1=datetime(2023, 12, 25), fillcolor=P.RED, opacity=0.10, line_width=0,
+                      annotation_text="GPS jumps", annotation_position="top right", annotation_font=dict(size=10, color=P.RED))
     base_layout(fig, 170, barmode="overlay", bargap=0.05)
     # compact right-aligned legend: it must clear the range buttons on the left at laptop widths
     fig.update_layout(margin=dict(l=52, r=12, t=30, b=10), dragmode="zoom", uirevision="overview",
@@ -312,7 +313,7 @@ def overview_figure(days: pl.DataFrame, metric: str, ramadan: list, incidents: p
         fig.add_annotation(text=note, x=0.005, y=0.97, xref="paper", yref="paper", xanchor="left", yanchor="top", showarrow=False,
                            align="left", font=dict(size=10.5, color=P.INK), bgcolor="rgba(255,255,255,0.85)", borderpad=3)
     fig.update_xaxes(
-        rangeslider=dict(visible=True, thickness=0.12, bgcolor="#f3f3f3"),
+        rangeslider=dict(visible=not simple, thickness=0.12, bgcolor="#f3f3f3"),
         rangeselector=dict(buttons=[dict(count=1, label="1d", step="day", stepmode="backward"),
                                     dict(count=7, label="1w", step="day", stepmode="backward"),
                                     dict(count=1, label="1m", step="month", stepmode="backward"),

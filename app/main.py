@@ -893,6 +893,56 @@ def case_day(click):
     return {"start": d.isoformat(), "end": (d + timedelta(days=1)).isoformat()}
 
 
+# ============================================================================ chart readings (executive view)
+from .layout import _time_insights
+INS0 = _time_insights(STORE)
+
+
+def _hp_stats(df: pl.DataFrame):
+    if df is None or df.height == 0 or float(df["per_day"].sum() or 0) <= 0:
+        return None
+    tot = float(df["per_day"].sum())
+    return tot, int(df.sort("per_day", descending=True)["hr"][0]), float(df.filter(pl.col("hr").is_between(7, 18))["per_day"].sum()) / tot
+
+
+@app.callback(Output("ins-history", "children"), Output("ins-zoom", "children"), Output("ins-rhythm", "children"),
+              Output("ins-cal", "children"), Input("window", "data"), Input("hours", "value"), Input("daytypes", "value"),
+              Input("mob", "value"))
+def time_readings(wd, hours, daytypes, mob):
+    w = window_of(wd, hours, daytypes, mob)
+    wr = window_of(wd, (0, 24), daytypes, mob)              # the rhythm chart always shows the whole day
+    full = w.start <= STORE.t0 and w.end >= STORE.t1
+    plain = tuple(hours or (0, 24)) == (0, 24) and set(daytypes or DAY_TYPES) == set(DAY_TYPES) and (mob or "all") == "all"
+    if full and plain:
+        return INS0["history"], INS0["zoom"], INS0["rhythm"], INS0["calendar"]
+    label = fmt_window(w) if not full else "the 13 months"
+    hist = INS0["history"] + ("" if full else f" The period you picked, {label}, is lit on the trace at the top of the page.")
+    cal = INS0["calendar"] + ("" if full else f" {label} is framed in orange.")
+    a = STORE.hour_profile(wr)
+    b = STORE.hour_profile(Window(STORE.t0, STORE.t1, (0, 24), wr.day_types, wr.mob))
+    sa, sb = _hp_stats(a), _hp_stats(b)
+    if sa is None:
+        msg = f"No weak-signal events were recorded in {label} with these settings: missing days are hatched, never drawn as zero."
+        return hist, msg, msg, cal
+    tot, pk, work = sa
+    rhythm = f"{'On' if w.span_hours <= 24 else 'In'} {label}, {work * 100:.0f} % of events fall between 07:00 and 19:00 and most start around {pk:02d}:00."
+    if sb and not full:
+        r = (tot / sb[0] - 1) * 100
+        rhythm += (f" A day here has {abs(r):.0f} % {'more' if r >= 0 else 'fewer'} events than the 13-month average day "
+                   f"(peak {sb[1]:02d}:00): blue is this period, orange the average.")
+    if not plain:
+        rhythm += " Filters are on: the curves follow them."
+    if w.span_hours <= 12:
+        zoom = (f"Each bar is one weak-signal event in {label}, from the moment the signal is lost to the moment it comes back. "
+                "Click a zone on the map to keep only its events.")
+    elif w.span_hours <= 24 * 31:
+        zoom = (f"One bar per hour of {label}; most events start around {pk:02d}:00. Pick 12 hours or less to see every single event.")
+    else:
+        zoom = (f"One bar per day of {label}, measured in minutes without signal. Pick 31 days or less to see it hour by hour, "
+                "or 12 hours or less for single events.")
+    return hist, zoom, rhythm, cal
+
+
 # ============================================================================ guided demo tour
 TOUR = [
     ("Where are the biggest problems?",
@@ -901,13 +951,39 @@ TOUR = [
     ("How serious is it?",
      "About 2,900 hours of weak signal every day. 22 small areas are getting worse (orange dots), 12 are improving (blue), and "
      "276 are affected all year (black)."),
+    ("When does it fail?", "__WHEN__"),
     ("A hidden incident",
      "Near Oran, weak-signal events jumped ×3.9 in one week while the national total stayed flat. It is a local problem no "
      "national report would show; the data alone cannot say what caused it."),
     ("What should we do next?",
-     "Fix the Algiers zone first, check the 16 areas the forecast trusts, and watch the others. For Oran: "),
+     "Fix the Algiers zone first, then check the 16 areas where the forecast has a good record, and watch the others. For Oran: "),
 ]
-TOUR_KEYS = ["year", "traj", "change", "decide"]   # one per TOUR step, in order
+TOUR_KEYS = ["year", "traj", "when", "change", "decide"]   # one per TOUR step, in order
+
+
+def _when_text() -> str:
+    """The history step, from the data: the weekly rhythm, the daily rhythm, and the logging outage."""
+    u = STORE.days.filter(pl.col("logging").is_in(["ok", "partial"]))
+    m = {r["day_type"]: r["n"] for r in u.group_by("day_type").agg(pl.col("n").mean()).iter_rows(named=True)}
+    h = STORE.hours.filter(pl.col("day").is_in(u["day"].implode())).group_by("hr").agg(pl.col("started").sum())
+    work = float(h.filter(pl.col("hr").is_between(7, 18))["started"].sum()) / max(float(h["started"].sum()), 1.0)
+    ratio = m.get("workday", 0) / max(m.get("weekend", 1), 1)
+    return (f"A working day logs {ratio:.0f} times more weak-signal events than a Friday or Saturday, and {work * 100:.0f} % happen "
+            "between 07:00 and 19:00: the problems follow the fleet, so fewer events can mean fewer vehicles, not better coverage. "
+            "The hatched weeks are a logging outage: no data, never a calm period.")
+
+
+TOUR[TOUR_KEYS.index("when")] = ("When does it fail?", _when_text())
+
+# the story scrolls to the history chapter for its 'when' step, and back to the map for the others (the caption is sticky)
+app.clientside_callback(
+    "function(step){ if (step === null || step === undefined) { return window.dash_clientside.no_update; }"
+    f" var el = step === {TOUR_KEYS.index('when')} ? document.getElementById('hist') : null;"
+    " setTimeout(function(){ if (el) { var top = document.querySelector('.top'), box = document.getElementById('tour-box');"
+    " var off = (top ? top.offsetHeight : 0) + (box ? box.offsetHeight : 0) + 14;"
+    " window.scrollTo({top: el.getBoundingClientRect().top + window.scrollY - off, behavior: 'smooth'}); }"
+    " else { window.scrollTo({top: 0, behavior: 'smooth'}); } }, 400); return step; }",
+    Output("tour-scroll", "data"), Input("tour", "data"), prevent_initial_call=True)
 
 
 @app.callback(Output("tour", "data"), Input("tour-open", "n_clicks"), Input("tour-next", "n_clicks"), Input("tour-prev", "n_clicks"),
@@ -990,6 +1066,9 @@ def tour_apply(step, ms, fit):
         win, ms2, seg, note = _tour_single(f, fly)
         text += note
         out = [win, "bivariate", "prev", ms2, {"cell": f["cell_s"], "res": int(f["res"])}, "inspect", f, None, seg, True]
+    elif key == "when":                              # the 13 months, day by day: the history chapter (scrolled to)
+        out = [full, "bivariate", "prev", keep, None, "inspect", None, None, None, True]
+        refit = (fit or 0) + 1
     elif key == "traj":
         out = [full, "trajectory", "prev", {"zoom": 7.3, "center": {"lat": 36.3, "lon": 3.6}, "fly": fly}, None, "inspect", None, None, None, True]
     elif key == "cannot":
@@ -1007,8 +1086,8 @@ def tour_apply(step, ms, fit):
             text += (f"one small area (about 5 km²) carries {d['part'] * 100:.0f} % of the incident's extra events. ")
             fc = d["fc"]
             if fc is not None:
-                text += (f"The forecast {'expects it to get worse next week' if fc.get('worsen') else 'does not expect it to get worse'} "
-                         f"({fc['pred']:,.0f} events, likely range {fc['lo']:,.0f}-{fc['hi']:,.0f}), ")
+                text += (f"The forecast {'leans towards a rise next week' if fc.get('worsen') else 'does not foresee a rise next week'} "
+                         f"(about {fc['pred']:,.0f} events, probably between {fc['lo']:,.0f} and {fc['hi']:,.0f}), ")
             if d["rec"]:
                 ins = sum(r["lo"] <= r["actual"] <= r["hi"] for r in d["rec"])
                 text += (f"but for this area its past forecasts were right only {ins} time{'s' if ins != 1 else ''} in {len(d['rec'])}. ")
@@ -1117,8 +1196,8 @@ def ribbon(_drawn, wd):
 
 
 @app.callback(Output("overview", "figure"), Input("ov-metric", "value"), Input("window", "data"), Input("hours", "value"),
-              Input("daytypes", "value"), Input("mob", "value"))
-def overview(metric, wd, hours, daytypes, mob):
+              Input("daytypes", "value"), Input("mob", "value"), Input("xmode", "data"))
+def overview(metric, wd, hours, daytypes, mob, xmode):
     if set(ctx.triggered_prop_ids) == {"window.data"}:     # only the window moved (Reset / tour change several inputs)
         p = Patch()
         p["layout"]["xaxis"]["range"] = [wd["start"], wd["end"]]
@@ -1147,7 +1226,7 @@ def overview(metric, wd, hours, daytypes, mob):
     if applied or not_applied:
         note = ("Filters: " + " · ".join(applied) if applied else "") + \
                (("; " if applied else "") + "not applicable here: " + ", ".join(not_applied) + " (national daily data)" if not_applied else "")
-    fig = F.overview_figure(d, metric, RAMADAN, STORE.models.get("incidents"), fade=set(DAY_TYPES) - dts, note=note)
+    fig = F.overview_figure(d, metric, RAMADAN, STORE.models.get("incidents"), fade=set(DAY_TYPES) - dts, note=note, simple=bool(xmode))
     fig.update_xaxes(range=[wd["start"], wd["end"]])
     return fig
 
