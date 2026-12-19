@@ -652,3 +652,56 @@ body.exec .bias-card { display:block; padding:22px 26px 10px; margin-top:16px; }
 .lift-v { font-family:var(--din); font-weight:600; color:var(--night); text-align:right; font-variant-numeric:tabular-nums; }
 /* the uncertainty encoding keeps its key in the executive legend: faded hexagons = few events, less certain */
 body.exec .legend .lg-unc { display:block; font-size:12px; color:var(--slate); margin-top:2px; }
+
+/* ===================================== modern refinement (v10) ===================================== */
+:root { --r-plate:12px; --r-ctl:8px; --lift:0 1px 2px rgba(16,42,53,.06), 0 6px 22px rgba(16,42,53,.06); }
+/* plates: one soft elevation and a generous radius, no hairline boxes */
+body .card, body .side { border:none; border-radius:var(--r-plate); box-shadow:var(--lift); }
+body .map-card { padding:12px 14px 14px; }
+body .map-graph { border-radius:10px; overflow:hidden; }
+body .tour { border-radius:0 var(--r-plate) var(--r-plate) 0; box-shadow:var(--lift); }
+/* one button family: 8 px corners, quiet fills on white, motion only on colour */
+body .btn { border-radius:var(--r-ctl); min-height:32px; padding:6px 12px; transition:background-color .12s, border-color .12s, color .12s; }
+body .btn.small { min-height:28px; padding:4px 10px; }
+body .map-toolbar .btn, body .ex-btns .btn, body .ex-zone .btn, body .ex-back, body .tour .btn:not(.tour-next) {
+  background:#f0f4f6; border:1px solid transparent; color:var(--night); }
+body .map-toolbar .btn:hover, body .ex-btns .btn:hover, body .ex-zone .btn:hover, body .ex-back:hover, body .tour .btn:not(.tour-next):hover {
+  background:#e3ebef; border-color:#c9d6dc; }
+/* the zone list: rows that respond, pill actions */
+body .ex-zone { padding:4px 6px; margin:0 -6px; border-radius:8px; }
+body .ex-zone:hover { background:#f3f7f8; }
+body .ex-zone .btn { border-radius:999px; font-size:12px; padding:3px 12px; min-height:26px; }
+/* the period controls: one rounded group on the dark band */
+body .timebar .timebox { display:flex; align-items:center; gap:4px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12);
+  border-radius:12px; padding:4px; }
+body .timebar .timebox .btn { background:transparent; border-color:transparent; border-radius:8px; min-height:32px; }
+body .timebar .timebox .btn:hover { background:rgba(255,255,255,.1); border-color:transparent; }
+body .timebar .timebox .btn.play { color:var(--sky); font-weight:600; }
+body .timebar .dash-dropdown { background:var(--night-2); border:1px solid rgba(255,255,255,.16); border-radius:8px; min-height:32px; }
+body .timebar .dash-dropdown, body .timebar .dash-dropdown * { color:#fff; }
+body .timebar .dash-dropdown-trigger-icon path { fill:currentColor; }
+body .timebar .controls > .btn { border-radius:10px; min-height:40px; }
+/* menus float above everything with a clear edge */
+body .dash-dropdown-content { border-radius:10px; box-shadow:0 14px 34px rgba(16,42,53,.18); border:1px solid var(--rule); overflow:hidden; }
+/* header actions */
+body .exec-story, body .exec-explore { border-radius:10px; min-height:38px; }
+/* charts: no floating tool icons in the executive view (the full dashboard keeps them) */
+body.exec .modebar-container { display:none !important; }
+/* small details */
+body .biv-cell, body .biv-btn { border-radius:3px; }
+body .ex-block, body .ex-next, body .ex-foot { border-top-color:#e6ecef; }
+body .ex-period { border-radius:0 10px 10px 0; }
+body .ex-rank { width:22px; height:22px; }
+/* menu options: readable size, the selected option in signal blue (not the default purple) */
+body .dash-dropdown-content, body .dash-dropdown-content * { font-family:var(--text); font-size:13.5px; }
+body .dash-dropdown-content [role="option"] { padding-top:7px; padding-bottom:7px; }
+body .dash-dropdown-content [aria-selected="true"], body .dash-dropdown-content [aria-selected="true"] * { color:var(--sig); font-weight:600; }
+/* accessibility pass on the modern layer (WCAG 2.2) */
+body .dash-dropdown:focus-visible { outline:2px solid var(--sig); outline-offset:2px; }
+body .timebar .dash-dropdown:focus-visible { outline-color:var(--sky); }
+body .legend .biv-cell, body .legend .biv-btn { width:24px; height:24px; }          /* 2.5.8: legend squares are buttons */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration:.01ms !important; animation-duration:.01ms !important; }
+  html { scroll-behavior:auto; }
+}
+body.exec .legend .biv-cell, body.exec .legend .biv-btn, body:not(.exec) .legend .biv-btn { width:24px; height:24px; }

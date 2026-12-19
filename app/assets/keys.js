@@ -23,6 +23,7 @@
     window.dispatchEvent(new Event("resize"));
   }
   document.body ? document.body.classList.add("exec") : document.addEventListener("DOMContentLoaded", function () { document.body.classList.add("exec"); });
+  document.documentElement.lang = "en";            // WCAG 3.1.1: the page language, for screen readers
   setTimeout(function () { document.body && document.body.classList.add("swept"); }, 4500);   // the trace sweeps in once, never again
 
   // ---- WebGL 2: the interactive map needs it. Without it (or if the GPU context is lost) the server draws the map as SVG.
