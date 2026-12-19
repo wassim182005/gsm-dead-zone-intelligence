@@ -1053,6 +1053,7 @@ step.
   | 43 | closing the tour during its playback step left the year playing | closing the tour stops playback (asserted) |
   | 44 | the GPS-jump rule and its consequences were phrased five different ways (one said "counted in no cell") | one wording: > 200 km/h over > 1 km, counted in national totals, never on a hexagon, a zone or the mobility split; drawn in red beside a selected cell; scored by the anomaly map at its end fix |
   | 45 | presentation mode cut the header's small print mid-phrase on laptop-size projectors | at <= 1400 px presentation mode shows label and value only; the caveats stay in the info strip and the panels |
+  | 46 | the first screen showed every control and every explanation at once (design review) | progressive disclosure: hour / day-type / drop-type filters behind one chip that states them ("All hours · all days · moving + stationary", highlighted when active); hex size, basemap and colour-vision behind "Map options"; legend reading notes folded under "How to read the map"; captions and headline details on one or two lines, full text on hover; tour steps cut to a bold lead and one line, every number kept |
 
   In all, 63 checks drive 273 callbacks of the running app over HTTP. A headless-Chrome pass
   clicks through the same flows. One bug was found only in the real browser and is now asserted:

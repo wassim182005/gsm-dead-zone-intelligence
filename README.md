@@ -95,6 +95,7 @@ and of **how much we actually know** about each place and hour.
   were and were not used for). The anomaly map and unusual days are screening aids with no ground
   truth, so they carry no accuracy claim. A **backtest map** shows each cell of a test week against
   its forecast interval.
+- **Calm first screen.** The filters sit behind one chip that states them (highlighted when active), the map options behind one button, and every long explanation one click or hover away: nothing is removed, it is revealed on demand.
 - **🎬 Guided tour.** Eight steps reproduce the five-minute demonstration. Each step sets the whole state, every filter included, so ◀ Back lands on the same view as Next and the tour is consistent whatever was set before. Step 3 plays the year week by week; step 5 frames one isolated drop of the Oran peak day, spelled out on the map; step 8 closes the Oran story with a prediction, its uncertainty and a decision written on the map.
 
 Design, data-cleaning rules and validation are documented in **[REPORT.md](REPORT.md)**.

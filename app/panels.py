@@ -56,17 +56,21 @@ def legend(spec: dict, view: str) -> html.Div:
             html.Div(className="biv-y", children=["longer drops →"]),
             html.Div(children=grid + [html.Div("more frequent →", className="biv-x")]),
             html.Div(className="biv-txt", children=[
+                html.Div([html.B("Dark corner = frequent AND long"), ": the worst places."], className="lg-lead"),
                 html.Div([html.B("Frequency"), f" (drops/day): < {_num(xb[0])} | {_num(xb[0])}-{_num(xb[1])} | > {_num(xb[1])}"]),
                 html.Div([html.B("Mean drop"), f": < {yb[0]/60:.1f} | {yb[0]/60:.1f}-{yb[1]/60:.1f} | > {yb[1]/60:.1f} min"]),
-                html.Div("Click a square to show only that class (numbers = cells in view). " if iso is None
-                         else "Showing one class only: click the outlined square again to show all.", className="lg-small lg-hint"),
-                html.Div("Dark corner = frequent AND long: the worst places. " + (
-                    "Classes are fixed to whole-history terciles while playing, so weeks compare." if spec.get("fixed")
-                    else "Classes are terciles of the cells in view."), className="lg-small"),
+                html.Div("Click a square to isolate it." if iso is None else "One class shown: click it again for all.",
+                         className="lg-small lg-hint"),
             ]),
-        ]), html.Div(className="lg-item", children=[html.Span(className="sw", style={"background": P.BIVARIATE[2][2], "opacity": 0.45}),
-                                                    " faded = 5-29 drops: class uncertain"]),
-            _sw(P.SPARSE, " fewer than 5 drops: not classified (sparse)")]
+        ]), html.Div(className="lg-item lg-unc", children=[
+            html.Span(className="sw", style={"background": P.BIVARIATE[2][2], "opacity": 0.45}), " faded = 5-29 drops (uncertain) · ",
+            html.Span(className="sw", style={"background": P.SPARSE}), " < 5 drops (unclassified)"]),
+            html.Details(className="how lg-how", children=[html.Summary("How to read the map"), html.Div([
+                html.P("Each hexagon crosses how often the signal drops below 30 % (blue axis) with how long a drop lasts (orange axis). "
+                       + ("Classes are fixed to whole-history terciles while playing, so weeks compare." if spec.get("fixed")
+                          else "Classes are terciles of the cells in view, so the colours re-balance as you zoom."), className="lg-small"),
+                html.P("The numbers in the squares count the cells of each class in view; a click on a square keeps only that class.",
+                       className="lg-small")])])]
     elif t == "vsup":
         b = spec["breaks"]
         if spec["view"] == "persistence":
@@ -85,16 +89,17 @@ def legend(spec: dict, view: str) -> html.Div:
             html.Div(className="vsup-row", children=[html.Span(rows[0], className="vsup-k")] + [_sw(c[0][i], labels[i]) for i in range(4)]),
             html.Div(className="vsup-row", children=[html.Span(rows[1], className="vsup-k")] + [_sw(c[1][0], "lower half"), _sw(c[1][1], "upper half")]),
             html.Div(className="vsup-row", children=[html.Span(rows[2], className="vsup-k")] + [_sw(c[2][0], "value withheld")]),
-            html.Div("Value-suppressing palette: the less certain a cell's value, the fewer colour steps it may use." if spec["view"] == "forecast"
-                     else "Value-suppressing palette: the less evidence a cell has, the fewer colour steps it may use.", className="lg-small"),
         ])]
+        how = [html.P("Value-suppressing palette: the less certain a cell's value, the fewer colour steps it may use." if spec["view"] == "forecast"
+                      else "Value-suppressing palette: the less evidence a cell has, the fewer colour steps it may use.", className="lg-small")]
         if spec["view"] == "forecast":
-            body.append(html.Div("Forecast cells: every cell with >= 1 drop on the usable days of the 28 days up to the forecast origin, "
-                                 "whatever the time window (the forecast is for next week).", className="lg-small"))
-            body.append(html.Div([html.Span("◉", className="ring-key"), " ring = r7 cell expected to rise next week "
-                                  "(forecast >= 1.25x its recent level and >= 5 drops above it): ", html.B("dark"), " = plan a field check, ",
-                                  html.B("blue", style={"color": "#1b64be"}), " = watch (its interval held in fewer than 3 of its 4 test weeks); "
-                                  "hover for the drivers, click to open it"], className="lg-small"))
+            body.append(html.Div([html.Span("◉", className="ring-key"), " ring = expected to rise next week: ", html.B("dark"),
+                                  " = plan a field check, ", html.B("blue", style={"color": "#1b64be"}), " = watch"], className="lg-small"))
+            how += [html.P("Forecast cells: every cell with >= 1 drop on the usable days of the 28 days up to the forecast origin, "
+                           "whatever the time window (the forecast is for next week).", className="lg-small"),
+                    html.P("Ring = an r7 cell whose forecast is >= 1.25x its recent level and >= 5 drops above it; blue when its interval "
+                           "held in fewer than 3 of its 4 test weeks. Hover a ring for the drivers, click it to open the cell.", className="lg-small")]
+        body.append(html.Details(className="how lg-how", children=[html.Summary("How to read the map"), html.Div(how)]))
     elif t == "cat":
         body = [html.Div(className="cat", children=[_sw(c, " " + l) for c, l in spec["items"]])]
     elif t == "diverging":
@@ -420,7 +425,7 @@ def headlines(store: Store) -> html.Div:
     out = html.Div(className="headlines", children=[html.Div("Headlines · whole history", className="mini-t")] + [
         html.Div(className="hl", children=[
             html.Div(hero, className="hl-n" + cls),
-            html.Div([html.Div(title, className="hl-h"), html.Div(sub, className="hl-s"), *([vis] if vis is not None else [])], className="hl-t"),
+            html.Div([html.Div(title, className="hl-h"), html.Div(sub, className="hl-s", title=sub), *([vis] if vis is not None else [])], className="hl-t"),
             html.Button(lab + " →", id=i, className="btn small")])
         for i, lab, hero, cls, title, sub, vis in items])
     _CACHE["hl"] = out

@@ -95,14 +95,18 @@ def build(store) -> html.Div:
                 html.Button("▶ Play", id="play", className="btn small play", title="Animate every linked view: week by week over the 13 months, "
                                                                           "or hour by hour / day by day when the window is an hour or a day"),
             ])]),
-            html.Div(className="ctl wide", children=[html.Label("Hour of day"), dcc.RangeSlider(id="hours", min=0, max=24, step=1, value=[0, 24],
-                                                                                                 marks={0: "0h", 6: "6h", 12: "12h", 18: "18h", 24: "24h"}, allow_direct_input=False)]),
-            html.Div(className="ctl", children=[html.Label("Day types"), dcc.Checklist(id="daytypes", inline=True, value=["workday", "weekend", "holiday_like"],
-                                                                                        options=[{"label": " Workdays", "value": "workday"}, {"label": " Fri-Sat", "value": "weekend"},
-                                                                                                 {"label": " Holiday-like", "value": "holiday_like"}])]),
-            html.Div(className="ctl", children=[html.Label("Drop type"), dcc.RadioItems(id="mob", inline=True, value="all",
-                                                                                         options=[{"label": " All", "value": "all"}, {"label": " Stationary", "value": "stationary"},
-                                                                                                  {"label": " Moving", "value": "mobile"}])]),
+            html.Div(className="ctl", children=[html.Label("Filters"), html.Details(className="pop flt", id="flt", children=[
+                html.Summary(id="flt-sum", className="pop-sum", children="⚙ All hours · all days · moving + stationary"),
+                html.Div(className="pop-body", children=[
+                    html.Div(className="ctl wide", children=[html.Label("Hour of day"), dcc.RangeSlider(id="hours", min=0, max=24, step=1, value=[0, 24],
+                                                                                                         marks={0: "0h", 6: "6h", 12: "12h", 18: "18h", 24: "24h"}, allow_direct_input=False)]),
+                    html.Div(className="ctl", children=[html.Label("Day types"), dcc.Checklist(id="daytypes", inline=True, value=["workday", "weekend", "holiday_like"],
+                                                                                                options=[{"label": " Workdays", "value": "workday"}, {"label": " Fri-Sat", "value": "weekend"},
+                                                                                                         {"label": " Holiday-like", "value": "holiday_like"}])]),
+                    html.Div(className="ctl", children=[html.Label("Drop type"), dcc.RadioItems(id="mob", inline=True, value="all",
+                                                                                                 options=[{"label": " All", "value": "all"}, {"label": " Stationary", "value": "stationary"},
+                                                                                                          {"label": " Moving", "value": "mobile"}])]),
+                ])])]),
             html.Button("🎬 Tour", id="tour-open", className="btn tour-btn", title="A guided 8-step demonstration. Keys: T tour (← → steps, Esc closes) · Space play/pause · ← → previous/next period · Z zoom out · R reset"),
             html.Button("Reset", id="reset", className="btn"),
         ]),
@@ -122,17 +126,21 @@ def build(store) -> html.Div:
                     html.Div(className="map-toolbar", children=[
                         dcc.Dropdown(id="view", options=MAP_VIEWS, value="bivariate", clearable=False, searchable=False, className="view-dd",
                                      maxHeight=360),
-                        dcc.Dropdown(id="resmode", clearable=False, searchable=False, value="auto", className="res-dd",
-                                     options=[{"label": "Hex size: auto by zoom", "value": "auto"}] + [{"label": f"H3 r{r} (~{a})", "value": str(r)} for r, a in
-                                                                                                        [(4, "1,770 km2"), (5, "250 km2"), (6, "36 km2"), (7, "5 km2"), (8, "0.7 km2")]]),
-                        dcc.RadioItems(id="basemap", value="streets", inline=True, className="basemap",
-                                       options=[{"label": " Streets", "value": "streets"}, {"label": " Offline", "value": "none"}]),
                         html.Button("Clear selection", id="clear", className="btn small"),
                         html.Button("⛶ Present", id="present", className="btn small present-btn",
                                     title="Presentation mode for a projector: larger type, stronger contrast, small print hidden (key P)"),
-                        html.Button("👁 Normal vision", id="cvd", className="btn small cvd-btn",
-                                    title="Preview the whole dashboard as seen with deuteranopia, protanopia or tritanopia "
-                                          "(Machado et al. 2009 simulation): the colour classes must stay distinct"),
+                        html.Details(className="pop mapopt", children=[
+                            html.Summary("⚙ Map options", className="pop-sum"),
+                            html.Div(className="pop-body pop-right", children=[
+                                dcc.Dropdown(id="resmode", clearable=False, searchable=False, value="auto", className="res-dd",
+                                             options=[{"label": "Hex size: auto by zoom", "value": "auto"}] + [{"label": f"H3 r{r} (~{a})", "value": str(r)} for r, a in
+                                                                                                                [(4, "1,770 km2"), (5, "250 km2"), (6, "36 km2"), (7, "5 km2"), (8, "0.7 km2")]]),
+                                dcc.RadioItems(id="basemap", value="streets", inline=True, className="basemap",
+                                               options=[{"label": " Streets", "value": "streets"}, {"label": " Offline", "value": "none"}]),
+                                html.Button("👁 Normal vision", id="cvd", className="btn small cvd-btn",
+                                            title="Preview the whole dashboard as seen with deuteranopia, protanopia or tritanopia "
+                                                  "(Machado et al. 2009 simulation): the colour classes must stay distinct"),
+                            ])]),
                     ]),
                     # the viewport-relative height lives on a wrapper: a responsive dcc.Graph forces its own height to 100 %
                     html.Div(className="map-graph", children=dcc.Graph(id="map", config={**GRAPH_CFG, "scrollZoom": True, "responsive": True},

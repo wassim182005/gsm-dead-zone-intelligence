@@ -311,6 +311,20 @@ app.clientside_callback(
 
 # The header (window label, KPIs) and the history ribbon redraw when the MAP has been drawn, not before it: while playing,
 # the badge on the map, the header and the playhead on the ribbon then change together (the map takes ~1 s to draw).
+@app.callback(Output("flt-sum", "children"), Output("flt-sum", "className"),
+              Input("hours", "value"), Input("daytypes", "value"), Input("mob", "value"))
+def filter_summary(hours, daytypes, mob):
+    """The Filters chip states what is applied: the controls themselves open on demand."""
+    h = tuple(hours or (0, 24))
+    dts = set(daytypes or DAY_TYPES)
+    names = {"workday": "workdays", "weekend": "Fri-Sat", "holiday_like": "holiday-like"}
+    bits = ["all hours" if h == (0, 24) else f"{h[0]:02d}-{h[1]:02d} h",
+            "all days" if dts == set(DAY_TYPES) else " + ".join(names[d] for d in DAY_TYPES if d in dts),
+            "moving + stationary" if mob == "all" else ("stationary" if mob == "stationary" else "moving") + " drops only"]
+    active = h != (0, 24) or dts != set(DAY_TYPES) or mob != "all"
+    return ("⚙ " if not active else "● ") + " · ".join(bits).capitalize(), "pop-sum" + (" active" if active else "")
+
+
 @app.callback(Output("window-label", "children"), Input("drawn", "data"),
               State("window", "data"), State("hours", "value"), State("daytypes", "value"), State("mob", "value"))
 def window_label(_drawn, wd, hours, daytypes, mob):
@@ -846,33 +860,27 @@ def case_day(click):
 # ============================================================================ guided demo tour
 TOUR = [
     ("The whole year at a glance",
-     "16.1 M signal drops below 30 % over 13 months. Each hexagon crosses how often (blue) with how long (orange) the signal "
-     "drops: dark = both. Blank means no fleet evidence, never good coverage. The strip under the map is the whole log, one bar "
-     "per day (hatched = no data): click a day or drag a period and every view follows. 👁 checks the colours with colour-blind vision."),
+     "16.1 M signal drops below 30 % over 13 months, on one map. Blue = how often, orange = how long, dark = both; blank = no "
+     "fleet evidence, never good coverage. The strip under the map is every day of the log: click or drag it."),
     ("Isolate the worst places",
-     "One click on the legend keeps only the hexagons where drops are both frequent and long. The numbers in the legend "
-     "count the cells of each class."),
+     "One click on the legend keeps only the worst class: frequent AND long drops. The numbers count the cells of each class."),
     ("The year in motion",
-     "Playing the 13 months week by week on one fixed colour scale, so weeks compare: the badge on the map is the week, the strip "
-     "under the map is the playhead. Watch October-November 2023 empty out - no data, hatched in every timeline, never 'good "
-     "coverage' - and the map refill after the December restart. Next stops it."),
+     "The 13 months, week by week, on one fixed colour scale. Watch October-November 2023 empty out (no data, never 'good "
+     "coverage') and the map refill after the December restart. Next stops it."),
     ("A change that no national total shows",
-     "Every hexagon was tested on every pair of weeks. Near Oran, drops jumped 889 → 3,500 while the national total moved +0.3 % "
-     "(z = 39). The case card pins it to Thursday 1 June 2023: 1,549 drops, 07:00-21:00 at 201 positions; 703 moving, 302 stationary, "
-     "544 of unknown mobility. That fits an area-wide degradation better than a parked fleet, though drops alone cannot prove a "
-     "network cause. It survives removing inferred and flagged drops (745 → 2,449)."),
+     "Near Oran, drops jumped 889 → 3,500 in one week while the national total moved +0.3 % (z = 39). Peak day Thu 1 June: "
+     "1,549 drops at 201 positions (703 moving, 302 stationary, 544 unknown) - an area-wide signature, though drops alone "
+     "cannot prove a network cause."),
     ("Down to a single drop",
-     "Every drop is a start → end segment. On the case's peak day, its longest plausible drop is isolated in black: the dot is "
-     "where the signal was lost, the ring where it came back; the other drops of the cell stay faded behind it. Click any start "
-     "point to isolate another one."),
+     "One drop, isolated: the dot is where the signal was lost, the ring where it came back. It is the peak day's longest "
+     "plausible drop; click any other start point to isolate it."),
     ("Hotspots over 13 months",
-     "Persistent hotspots in black, emerging in orange, fading in blue: monthly hot status plus a Mann-Kendall trend on each "
-     "cell's share of national drops."),
+     "Persistent (black), emerging (orange), fading (blue), recurring (purple). Monthly hot status plus a trend test on each "
+     "cell's national share; the dots are the 34 emerging and fading r7 cells."),
     ("What the data cannot see",
-     "The Evidence view shows what was really observed in each cell: where the signal dies (core), where it comes back (recovery, "
-     "the only positive evidence of coverage), and cells only crossed while degraded. Blank means unobserved. The Quality tab opens "
-     "on a measurement artefact: 97 % of the year's GPS jumps fall in 8 days after the collector restarted in December. They are "
-     "counted, but never placed on a hexagon (only drawn in red beside a selected cell)."),
+     "Blank means unobserved, not covered. The Evidence view separates where the signal dies from where it comes back, the "
+     "only positive evidence of coverage. The Quality tab: 97 % of GPS jumps fall in 8 days after the December restart, a "
+     "measurement artefact."),
     ("From discovery to decision",
      "Back to Oran: "),
 ]
@@ -911,8 +919,7 @@ def _tour_single(f: dict, fly: int) -> tuple[dict, dict, dict | None, str]:
     lat, lon = (seg["slat"] + seg["elat"]) / 2, (seg["slon"] + seg["elon"]) / 2
     ext = max(abs(seg["elon"] - seg["slon"]), abs(seg["elat"] - seg["slat"]) * 1.25) + 0.01
     zoom = float(min(13.0, max(9.0, math.log2(360 * MAP_W_PX / (512 * ext * 2.6)))))
-    note = (f" Here: {seg['start'][:15]}, the signal was lost at {seg['start'][16:21]} and came back {seg['dist_km']:.1f} km "
-            f"further, {seg['dur_min']:.1f} min later - one of the day's {ce.get('peak_n', 0):,} drops in this cell.")
+    note = (f" {seg['start'][:15]}: lost at {seg['start'][16:21]}, back {seg['dist_km']:.1f} km further, {seg['dur_min']:.1f} min later.")
     return win, {"center": {"lat": lat, "lon": lon}, "zoom": zoom, "fly": fly}, seg, note
 
 
@@ -974,18 +981,17 @@ def tour_apply(step, ms, fit):
             lat, lon = h3.cell_to_latlng(d["cell_s"])
             out = [full, "forecast", "prev", {"zoom": DRILL_ZOOM, "center": {"lat": lat, "lon": lon}, "fly": fly},
                    {"cell": d["cell_s"], "res": 7}, "inspect", f, None, None, True]
-            text += (f"one r7 cell (~5 km2) carries {d['part'] * 100:.0f} % of the spike's extra drops beyond the national trend "
-                     f"({d['ex']:+,.0f} of {d['gross']:+,.0f}; {d['n_prev']:,} → {d['n_now']:,} drops). ")
+            text += (f"one r7 cell carries {d['part'] * 100:.0f} % of the spike's extra drops ({d['n_prev']:,} → {d['n_now']:,} drops). ")
             fc = d["fc"]
             if fc is not None:
-                text += (f"The forecast {'rings it among the cells expected to rise' if fc.get('worsen') else 'does not flag it'}: "
-                         f"{fc['pred']:,.0f} drops next week (80 % {fc['lo']:,.0f}-{fc['hi']:,.0f}). ")
+                text += (f"The forecast {'flags it to rise' if fc.get('worsen') else 'does not flag it'} "
+                         f"({fc['pred']:,.0f} drops, 80 %: {fc['lo']:,.0f}-{fc['hi']:,.0f}), ")
             if d["rec"]:
                 ins = sum(r["lo"] <= r["actual"] <= r["hi"] for r in d["rec"])
                 cov = (STORE.models.get("model_card") or {}).get("hotspot", {}).get("results", {}).get(
                     "LightGBM Poisson (+conformal 80 %)", {}).get("PI80_coverage") or 0
-                text += (f"Its own record on the {len(d['rec'])} test weeks: {ins} inside its interval, while {cov * 100:.0f} % of all "
-                         "cell-weeks were inside theirs - coverage is a rate over cells, not a promise for one. ")
+                text += (f"but its interval held in only {ins} of its {len(d['rec'])} test weeks, while {cov * 100:.0f} % of all "
+                         "cell-weeks held: coverage is a rate, not a promise. ")
             if d["act"]:
                 text += d["act"][0].replace("Suggested action: ", "So: ").rstrip(".") + "."
 
