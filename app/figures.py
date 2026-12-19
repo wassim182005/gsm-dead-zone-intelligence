@@ -260,7 +260,8 @@ def _add_segments(fig: go.Figure, segs: pl.DataFrame, jumps: pl.DataFrame | None
 
 
 # ============================================================================ time
-def overview_figure(days: pl.DataFrame, metric: str, ramadan: list, incidents: pl.DataFrame | None = None) -> go.Figure:
+def overview_figure(days: pl.DataFrame, metric: str, ramadan: list, incidents: pl.DataFrame | None = None,
+                    fade: set | None = None, note: str | None = None) -> go.Figure:
     col, title, fmt = {
         "n": ("n", "Drop events per day", ",.0f"),
         "outage_h": ("outage_h", "Outage hours per day", ",.0f"),
@@ -272,7 +273,8 @@ def overview_figure(days: pl.DataFrame, metric: str, ramadan: list, incidents: p
     ymax = float(d.filter(pl.col("day_type") != "no_data")[col].max() or 1)
     for dt, name in [("workday", "Workday (Sun-Thu)"), ("weekend", "Weekend (Fri-Sat)"), ("holiday_like", "Holiday-like day")]:
         part = d.filter(pl.col("day_type") == dt)
-        fig.add_trace(go.Bar(x=part["xc"], y=part[col], name=name, marker=dict(color=P.DAYTYPE_COLORS[dt], line=dict(width=0)),
+        fig.add_trace(go.Bar(x=part["xc"], y=part[col], name=name + (" (filtered out)" if fade and dt in fade else ""),
+                             marker=dict(color=P.DAYTYPE_COLORS[dt], line=dict(width=0), opacity=0.18 if fade and dt in fade else 1.0),
                              hovertemplate=f"%{{x|%a %d %b %Y}}<br>{title}: %{{y:{fmt}}}<extra>{name}</extra>"))
     nd = d.filter(pl.col("day_type") == "no_data")
     if nd.height:
@@ -306,6 +308,9 @@ def overview_figure(days: pl.DataFrame, metric: str, ramadan: list, incidents: p
     fig.update_layout(margin=dict(l=52, r=12, t=30, b=10), dragmode="zoom", uirevision="overview",
                       legend=dict(font=dict(size=11, color=P.INK_2)))
     fig.update_yaxes(title=dict(text=title, font=dict(size=11, color=P.INK_2)))
+    if note:                       # which filters this national chart follows, and which it cannot
+        fig.add_annotation(text=note, x=0.005, y=0.97, xref="paper", yref="paper", xanchor="left", yanchor="top", showarrow=False,
+                           align="left", font=dict(size=10.5, color=P.INK), bgcolor="rgba(255,255,255,0.85)", borderpad=3)
     fig.update_xaxes(
         rangeslider=dict(visible=True, thickness=0.12, bgcolor="#f3f3f3"),
         rangeselector=dict(buttons=[dict(count=1, label="1d", step="day", stepmode="backward"),
@@ -430,7 +435,7 @@ def gantt_figure(ev: pl.DataFrame, w_start, w_end, title: str, carried: pl.DataF
     return fig
 
 
-def calendar_figure(hours: pl.DataFrame, metric: str) -> go.Figure:
+def calendar_figure(hours: pl.DataFrame, metric: str, hrs: tuple = (0, 24), fade_days: set | None = None) -> go.Figure:
     h = hours.with_columns((pl.col("outage_s") / 60).alias("outage_min"))
     col, label = {"outage": ("outage_min", "outage-min"), "started": ("started", "drops started")}[metric]
     days = h["day"].unique().sort()
@@ -448,7 +453,13 @@ def calendar_figure(hours: pl.DataFrame, metric: str) -> go.Figure:
                                            tickvals=[0, 1, 2, 3, 4], ticktext=["0", "10", "100", "1k", "10k"]), xgap=0, ygap=0, hoverongaps=False))
     fig.add_trace(go.Heatmap(z=nod, x=x, y=list(range(24)), colorscale=[[0, P.NODATA], [1, P.NODATA]], showscale=False, hoverongaps=False,
                              hovertemplate="%{x|%a %d %b %Y} %{y}:00<br><b>NO DATA</b> (missing file / logging gap)<extra></extra>"))
-    base_layout(fig, 270, title=dict(text=f"Calendar heatmap: hour of day x date ({label}, log scale; grey = no data)", font=dict(size=13), x=0.01, y=0.97))
+    out = np.array([[(hr < hrs[0] or hr >= hrs[1]) or (fade_days is not None and d in fade_days) for d in x] for hr in range(24)])
+    if out.any():                  # hours and day types outside the filters stay visible, veiled: the context is kept
+        fig.add_trace(go.Heatmap(z=np.where(out, 1.0, np.nan), x=x, y=list(range(24)), showscale=False, hoverongaps=False, hoverinfo="skip",
+                                 colorscale=[[0, "rgba(255,255,255,0.78)"], [1, "rgba(255,255,255,0.78)"]]))
+    base_layout(fig, 270, title=dict(text=f"Calendar heatmap: hour of day x date ({label}, log scale; grey = no data"
+                                          + ("; veiled = outside the hour / day-type filters" if out.any() else "") + ")",
+                                     font=dict(size=13), x=0.01, y=0.97))
     fig.update_layout(margin=dict(l=52, r=12, t=34, b=28), uirevision="calendar")
     fig.update_yaxes(title=dict(text="hour", font=dict(size=11, color=P.INK_2)), tickvals=[0, 6, 12, 18, 23], gridcolor="rgba(0,0,0,0)")
     return fig

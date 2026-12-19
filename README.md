@@ -93,7 +93,7 @@ and of **how much we actually know** about each place and hour.
   were and were not used for). The anomaly map and unusual days are screening aids with no ground
   truth, so they carry no accuracy claim. A **backtest map** shows each cell of a test week against
   its forecast interval.
-- **🎬 Guided tour.** Seven steps reproduce the five-minute demonstration. Each step sets the whole state, every filter included, so ◀ Back lands on the same view as Next and the tour is consistent whatever was set before. Step 4 frames one isolated drop of the Oran peak day; step 7 closes the Oran story with a prediction, its uncertainty and a decision.
+- **🎬 Guided tour.** Eight steps reproduce the five-minute demonstration. Each step sets the whole state, every filter included, so ◀ Back lands on the same view as Next and the tour is consistent whatever was set before. Step 3 plays the year week by week; step 5 frames one isolated drop of the Oran peak day, spelled out on the map; step 8 closes the Oran story with a prediction, its uncertainty and a decision written on the map.
 
 Design, data-cleaning rules and validation are documented in **[REPORT.md](REPORT.md)**.
 
@@ -159,7 +159,7 @@ python -m pytest -q
 ```
 
 **Before a demo**, with the dashboard running, drive every callback once (all time windows, map views,
-zoom levels, compare periods, selection, discoveries, tour and tabs; 59 checks in about a minute):
+zoom levels, compare periods, selection, discoveries, tour and tabs; 60 checks in about a minute):
 
 ```bash
 python scripts/smoke_dashboard.py
@@ -174,7 +174,7 @@ python scripts/verify_drill.py            # every discovery's r7 drill-down adds
    keep the browser zoom at 100 %. The map fits itself to the screen; 1366 × 768 and larger work.
 2. Run `python scripts/smoke_dashboard.py`: every check must say PASS.
 3. No internet? The basemap switches to **Offline** by itself; everything else is local.
-4. Either follow the table below, or press **🎬 Tour** and click *Next* through the seven steps.
+4. Either follow the table below, or press **🎬 Tour** and click *Next* through the eight steps.
 5. **Keyboard:**
    - **T** starts the tour; **→ / ←** move through it and **Esc** closes it.
    - Outside the tour, **Space** plays and pauses, and **→ / ←** step to the next or previous
@@ -186,7 +186,7 @@ python scripts/verify_drill.py            # every discovery's r7 drill-down adds
 |---|---|---|
 | 0:00 | Open the dashboard on the whole history (or press **🎬 Tour** for a scripted version of this demo) | KPIs show 16.1 M drops over 326 usable logging days. The history ribbon under the map shows all 397 days at once; the 71 days without data (Oct–Nov 2023 missing, a Dec 2023 collector outage) are hatched grey, never zero. Clicking a day there opens it everywhere. The **Headlines** box states six facts found in the data as hero numbers: 22 % of all degraded time in one Algiers zone, the biggest hidden change (×3.9), 97 % of GPS jumps in 8 days, emerging and fading hotspots, 33 hotspots expected to rise, and the forecast backtest. Each is one click away from its evidence. |
 | 0:40 | **Frequency × duration** map at national zoom | The 3 × 3 legend reads as follows: dark blue = frequent short drops (dense northern road network); orange = rare but long (southern corridors); dark = frequent *and* long, the worst places. **Click the dark corner square of the legend** to isolate the frequent-and-long class. Press **👁** to see the same map with deuteranopia, protanopia or tritanopia: the classes stay distinct. |
-| 1:20 | Zoom into Algiers | Hexagons refine automatically r4 → r8. Click a dark hexagon: the inspector shows its rate with 90 % CI, persistence, dead-zone type, start → end segments (stationary vs moving), daily series and duration histogram. **Click a start point** to isolate one drop (bold start → end, flags decoded in the inspector). Red lines are GPS jumps: shown and labelled. The drop counts in national totals, but its positions are never used on the map. |
+| 1:20 | Zoom into Algiers | Hexagons refine automatically r4 → r8. Click a dark hexagon: the inspector shows its rate with 90 % CI, persistence, dead-zone type, start → end segments (stationary vs moving), daily series and duration histogram. **Click a start point** to isolate one drop (bold start → end, flags decoded in the inspector). Red lines are GPS jumps: shown and labelled. The drop counts in national totals, but its positions are never used on the drop maps (only the anomaly map scores it, at its end fix). |
 | 2:10 | Press **▶ Play**, pause, then pick the **One hour** preset and press **▶ Play** again | On a long window Play steps the year week by week, with colour classes fixed so weeks compare; the October gap shows NO DATA, never "good coverage". On one hour it replays that day hour by hour on the day's fixed scale. At 1 hour the zoom chart becomes a Gantt of individual drops: drops already running are dotted, drops continuing after the hour are marked ▶. |
 | 2:50 | **Evidence (bias)** and **Persistence + confidence** views, then the **Data quality** tab | A cell with no events is *unobserved*, not "good coverage". Faded colours mean too few events to trust; GPS jumps, frozen coordinates and never-closed sessions are counted, not hidden. The Quality tab opens on a discovery: **97 % of all GPS jumps fall in 8 days** after the December collector restart. That is a measurement artefact, never mapped. |
 | 3:40 | **Discover** tab → **Investigate →** on finding #1 | The tab opens with a test: no detectable national trend (Mann–Kendall p = 0.28 on 11 months). The findings do not depend on it, because each is tested on shares. Each finding carries a sparkline of its weekly share. Found automatically: near Oran, 889 → 3,500 drops in one week while national drops moved +0.3 % (z = 39). The **verdict strip** shows the checks at a glance: significant, national total nearly flat, robust drops. The case card pins it to **Thursday 1 June 2023: 1,549 drops**, about 12× a usual day, from 07:00 to 21:00 at 201 positions: 703 moving, 302 stationary and 544 of unknown mobility. That fits an area-wide degradation better than a parked fleet; the card says plainly that drops alone cannot prove a network cause. It survives removing inferred and flagged drops (745 → 2,449) and is back to normal the week after. Click that day in the card to open it everywhere; **↓ Export case** downloads the card as a brief. In **Compare**, Oran tops *Where it moved most* (+2,608 drops). |

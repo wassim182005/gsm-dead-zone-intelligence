@@ -102,7 +102,7 @@ def build(store) -> html.Div:
             html.Div(className="ctl", children=[html.Label("Drop type"), dcc.RadioItems(id="mob", inline=True, value="all",
                                                                                          options=[{"label": " All", "value": "all"}, {"label": " Stationary", "value": "stationary"},
                                                                                                   {"label": " Moving", "value": "mobile"}])]),
-            html.Button("🎬 Tour", id="tour-open", className="btn tour-btn", title="A guided 7-step demonstration. Keys: T tour (← → steps, Esc closes) · Space play/pause · ← → previous/next period · Z zoom out · R reset"),
+            html.Button("🎬 Tour", id="tour-open", className="btn tour-btn", title="A guided 8-step demonstration. Keys: T tour (← → steps, Esc closes) · Space play/pause · ← → previous/next period · Z zoom out · R reset"),
             html.Button("Reset", id="reset", className="btn"),
         ]),
         # guided tour: an in-flow bar under the controls - it pushes the page down, it never covers the evidence

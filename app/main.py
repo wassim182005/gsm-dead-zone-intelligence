@@ -262,13 +262,30 @@ def set_window(relayout, preset, _reset, cal, _tick, _sp, _sn, _zo, rb_click, rb
 
 
 @app.callback(Output("hours", "value"), Output("daytypes", "value"), Output("mob", "value"), Output("view", "value"),
-              Input("reset", "n_clicks"), Input("show-change", "n_clicks"), prevent_initial_call=True)
-def reset_filters(n_reset, n_change):
-    if ctx.triggered_id == "show-change":
-        return (no_update, no_update, no_update, "change") if n_change else (no_update,) * 4
+              Output("resmode", "value", allow_duplicate=True), Output("tabs", "value", allow_duplicate=True),
+              Output("bpreset", "value", allow_duplicate=True), Output("finding", "data", allow_duplicate=True),
+              Output("tour", "data", allow_duplicate=True), Input("reset", "n_clicks"), prevent_initial_call=True)
+def reset_filters(n_reset):
+    """Reset = the opening state: every filter, the view, the hexagon size, the tab, period B, the open case and the tour.
+    (Its own callback: a Dash callback never fires while one of its inputs is missing from the page, and the Compare
+    tab's button is only there while that tab is open - Reset must not depend on it.)"""
     if not n_reset:
-        return (no_update,) * 4
-    return [0, 24], list(DAY_TYPES), "all", "bivariate"
+        return (no_update,) * 9
+    return [0, 24], list(DAY_TYPES), "all", "bivariate", "auto", "inspect", "prev", None, None
+
+
+@app.callback(Output("view", "value", allow_duplicate=True), Input("show-change", "n_clicks"), prevent_initial_call=True)
+def show_change(n):
+    return "change" if n else no_update
+
+
+# unchecking the last day type would select nothing: keep the previous choice instead of silently meaning "all days"
+app.clientside_callback(
+    """function(v) {
+        if (v && v.length) { window._dayTypesLast = v; return window.dash_clientside.no_update; }
+        return window._dayTypesLast || ["workday", "weekend", "holiday_like"];
+    }""",
+    Output("daytypes", "value", allow_duplicate=True), Input("daytypes", "value"), prevent_initial_call=True)
 
 
 @app.callback(Output("window-label", "children"), Input("window", "data"), Input("hours", "value"), Input("daytypes", "value"), Input("mob", "value"))
@@ -506,7 +523,8 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
             note = (f" · LightGBM forecast for {fc.get('horizon', 'the next 7 days')} of every cell with >= 1 drop on the usable days of the "
                     "28 days up to the origin, whatever the window; 80 % interval in the tooltip")
         else:
-            note = " · share of a cell's drops scored as telemetry anomalies (Isolation Forest, top 1 %), whole history, whatever the window"
+            note = (" · share of a cell's drops scored as telemetry anomalies (Isolation Forest, top 1 %), whole history, whatever the window; "
+                    "GPS jumps are scored too, at the cell of their end fix")
     else:
         full = STORE.cell_metrics(res, w)
     bounds = None
@@ -577,6 +595,24 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
                                         name=f"expected to rise next week ({len(rise)})", showlegend=False))
             note += (f" · rings = the {len(rise)} r7 cells expected to rise next week (forecast >= 1.25x their recent level and >= 5 drops above it): "
                      "dark = plan a field check, blue = watch (the cell's own test-week record)")
+            mine = next((r for r in rise if sel and sel.get("res") == 7 and r["cell_s"] == sel.get("cell")), None)
+            if mine:                       # the selected flagged cell: its decision, on the map itself
+                act = mine.get("action") == "act"
+                fig.add_annotation(
+                    text=(f"<b>{'PLAN A FIELD CHECK' if act else 'WATCH · DO NOT DISPATCH YET'}</b> · {mine['place']}<br>"
+                          f"forecast {mine['pred']:,.0f} drops next week (80 %: {mine['lo']:,.0f}-{mine['hi']:,.0f}) vs recent {mine['naive']:,.0f}<br>"
+                          f"its interval held in {mine['inside']} of {mine['n_rec']} test weeks"
+                          + ("" if act else f" → escalate above {mine['hi']:,.0f}")),
+                    x=0.99, y=0.985, xref="paper", yref="paper", xanchor="right", yanchor="top", showarrow=False, align="left",
+                    font=dict(size=13, color=P.INK), bgcolor="rgba(255,255,255,0.93)", bordercolor="#c4511a" if act else "#1b64be",
+                    borderwidth=3, borderpad=7)
+    if seg_ok and seg.get("start"):           # the isolated drop, spelled out on the map
+        fig.add_annotation(
+            text=(f"<b>One drop, isolated</b> · {seg['start'][:15]}<br>● signal lost {seg['start'][16:21]} → ◉ back {str(seg.get('end') or '')[:5]}"
+                  f"<br>{seg.get('dist_km') or 0:.1f} km in {seg.get('dur_min') or 0:.1f} min"
+                  + (f" · {seg['kmh']:,.0f} km/h" if seg.get("kmh") is not None else "")),
+            x=0.99, y=0.985, xref="paper", yref="paper", xanchor="right", yanchor="top", showarrow=False, align="left",
+            font=dict(size=13, color=P.INK), bgcolor="rgba(255,255,255,0.93)", bordercolor=P.INK, borderwidth=2, borderpad=7)
     if STORE.usable_days(w).len() == 0 and view not in ("forecast", "anomaly", "trajectory", "backtest"):   # model maps ignore the window
         overlay = "<b>NO DATA in this window</b><br>missing files or logging outage:<br>blank here is not good coverage"
     if overlay:
@@ -590,7 +626,7 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
         tail = " · one drop isolated (bold): click another start point to switch, or Clear selection"
     else:
         tail = (" · segments = start-to-end of each drop in the selected cell (sample of up to 800); hover a start point for "
-                "its details, click it to isolate the drop" + ("; red = GPS jumps touching the cell: counted in national totals, but their positions are never used (no hexagon, no moving/stationary class)"
+                "its details, click it to isolate the drop" + ("; red = GPS jumps touching the cell: counted in national totals, but their positions never place a drop on these hexagons or in a moving/stationary class"
                                                               if jumps is not None and jumps.height else ""))
     what = {"forecast": "cells forecast", "anomaly": "cells scored", "backtest": "cells in the test week",
             "trajectory": "cells with history"}.get(view, "cells with evidence in this window")
@@ -763,6 +799,10 @@ TOUR = [
     ("Isolate the worst places",
      "One click on the legend keeps only the hexagons where drops are both frequent and long. The numbers in the legend "
      "count the cells of each class."),
+    ("The year in motion",
+     "Playing the 13 months week by week on one fixed colour scale, so weeks compare: the badge on the map is the week, the strip "
+     "under the map is the playhead. Watch October-November 2023 empty out - no data, hatched in every timeline, never 'good "
+     "coverage' - and the map refill after the December restart. Next stops it."),
     ("A change that no national total shows",
      "Every hexagon was tested on every pair of weeks. Near Oran, drops jumped 889 → 3,500 while the national total moved +0.3 % "
      "(z = 39). The case card pins it to Thursday 1 June 2023: 1,549 drops, 07:00-21:00 at 201 positions; 703 moving, 302 stationary, "
@@ -779,10 +819,11 @@ TOUR = [
      "The Evidence view shows what was really observed in each cell: where the signal dies (core), where it comes back (recovery, "
      "the only positive evidence of coverage), and cells only crossed while degraded. Blank means unobserved. The Quality tab opens "
      "on a measurement artefact: 97 % of the year's GPS jumps fall in 8 days after the collector restarted in December. They are "
-     "counted, but never mapped."),
+     "counted, but never mapped as drops."),
     ("From discovery to decision",
      "Back to Oran: "),
 ]
+TOUR_KEYS = ["year", "worst", "play", "change", "drop", "traj", "cannot", "decide"]   # one per TOUR step, in order
 
 
 @app.callback(Output("tour", "data"), Input("tour-open", "n_clicks"), Input("tour-next", "n_clicks"), Input("tour-prev", "n_clicks"),
@@ -830,13 +871,14 @@ def _tour_single(f: dict, fly: int) -> tuple[dict, dict, dict | None, str]:
               Output("tour-text", "children"), Output("tour-box", "style"), Output("fitmap", "data", allow_duplicate=True),
               Output("hours", "value", allow_duplicate=True), Output("daytypes", "value", allow_duplicate=True),
               Output("mob", "value", allow_duplicate=True), Output("resmode", "value", allow_duplicate=True),
+              Output("play", "children", allow_duplicate=True),
               Input("tour", "data"), State("mapstate", "data"), State("fitmap", "data"), prevent_initial_call=True)
 def tour_apply(step, ms, fit):
     """Each step sets the whole state of the dashboard (window, view, map, selection, tab, legend, and every filter)
     and explains it: a tour started with hour / day-type / drop-type filters on must not narrate unfiltered numbers."""
     keep = no_update
     if step is None:
-        return (keep,) * 10 + ([], {"display": "none"}, keep) + (keep,) * 4
+        return (keep,) * 10 + ([], {"display": "none"}, keep) + (keep,) * 4 + (keep,)
     neutral = ([0, 24], list(DAY_TYPES), "all", "auto")
     fly = (ms or {}).get("fly", 0) + 1
     title, text = TOUR[step]
@@ -844,23 +886,30 @@ def tour_apply(step, ms, fit):
     refit = keep                                     # national view: re-fitted to the real map size (client side)
     # every step sets EVERY output (window, view, period B, map, selection, tab, case, legend class, drop, player):
     # stepping backwards must land on exactly the state the step describes, whatever the previous step left behind
-    if step in (0, 1):
-        out = [full, "bivariate", "prev", keep, None, "inspect", None, None if step == 0 else 8, None, True]
+    key = TOUR_KEYS[step]
+    play = "▶ Play"
+    if key in ("year", "worst"):
+        out = [full, "bivariate", "prev", keep, None, "inspect", None, None if key == "year" else 8, None, True]
         refit = (fit or 0) + 1
-    elif step == 2:
+    elif key == "play":                              # the history animated: Sunday-aligned weeks from the first full week
+        first = datetime.combine(STORE.t0.date() + timedelta(days=(6 - STORE.t0.weekday()) % 7), time())
+        wk = {"start": first.isoformat(), "end": (first + timedelta(days=7)).isoformat()}
+        out = [wk, "bivariate", "prev", keep, None, "inspect", None, None, None, False]
+        refit, play = (fit or 0) + 1, "⏸ Pause"
+    elif key == "change":
         f = finding_record(1)
         week = datetime.fromisoformat(f["week"])
         win = {"start": week.isoformat(), "end": (week + timedelta(days=7)).isoformat()}
         ms2 = {"center": {"lat": f["lat"], "lon": f["lon"]}, "zoom": FLY_ZOOM.get(int(f["res"]), 8.0), "fly": fly}
         out = [win, "change", "prev", ms2, {"cell": f["cell_s"], "res": int(f["res"])}, "inspect", f, None, None, True]
-    elif step == 3:
+    elif key == "drop":
         f = finding_record(1)
         win, ms2, seg, note = _tour_single(f, fly)
         text += note
         out = [win, "bivariate", "prev", ms2, {"cell": f["cell_s"], "res": int(f["res"])}, "inspect", f, None, seg, True]
-    elif step == 4:
+    elif key == "traj":
         out = [full, "trajectory", "prev", {"zoom": 7.3, "center": {"lat": 36.3, "lon": 3.6}, "fly": fly}, None, "inspect", None, None, None, True]
-    elif step == 5:
+    elif key == "cannot":
         out = [full, "evidence", "prev", {"zoom": 9.2, "center": {"lat": 36.72, "lon": 3.08}, "fly": fly}, None, "dq", None, None, None, True]   # street scale: classes separate
     else:
         f = finding_record(1)
@@ -888,7 +937,7 @@ def tour_apply(step, ms, fit):
                 text += d["act"][0].replace("Suggested action: ", "So: ").rstrip(".") + "."
 
     box = [html.Div(f"Guided tour · {step + 1} / {len(TOUR)}", className="tour-k"), html.Div(title, className="tour-t"), html.P(text)]
-    return tuple(out) + (box, {"display": "flex"}, refit) + neutral
+    return tuple(out) + (box, {"display": "flex"}, refit) + neutral + (play,)
 
 
 # ============================================================================ discover -> investigate
@@ -977,13 +1026,38 @@ def ribbon(wd):
     return F.ribbon_figure(STORE.days, parse_ts(wd["start"]), parse_ts(wd["end"]))
 
 
-@app.callback(Output("overview", "figure"), Input("ov-metric", "value"), Input("window", "data"))
-def overview(metric, wd):
+@app.callback(Output("overview", "figure"), Input("ov-metric", "value"), Input("window", "data"), Input("hours", "value"),
+              Input("daytypes", "value"), Input("mob", "value"))
+def overview(metric, wd, hours, daytypes, mob):
     if ctx.triggered_id == "window":
         p = Patch()
         p["layout"]["xaxis"]["range"] = [wd["start"], wd["end"]]
         return p
-    fig = F.overview_figure(STORE.days, metric, RAMADAN, STORE.models.get("incidents"))
+    hours = tuple(hours or (0, 24))
+    dts = set(daytypes or DAY_TYPES)
+    d = STORE.days
+    applied, not_applied = [], []
+    if hours != (0, 24):
+        if metric in ("n", "outage_h"):
+            h = (STORE.hours.filter(pl.col("hr").is_between(hours[0], hours[1] - 1)).group_by("day")
+                 .agg(pl.col("started").sum().alias("n_h"), (pl.col("outage_s").sum() / 3600).alias("o_h")))
+            d = d.join(h, on="day", how="left").with_columns(pl.col("n_h").fill_null(0).alias("n"), pl.col("o_h").fill_null(0.0).alias("outage_h"))
+            applied.append(f"hours {hours[0]:02d}-{hours[1]:02d}")
+        else:
+            not_applied.append("hours")
+    if mob != "all":
+        if metric == "n" and hours == (0, 24):
+            d = d.with_columns((pl.col("n") * pl.col("sh_mob" if mob == "mobile" else "sh_stat")).alias("n"))
+            applied.append(f"{mob} drops")
+        else:
+            not_applied.append("drop type")
+    if dts != set(DAY_TYPES):
+        applied.append("faded: other day types")
+    note = None
+    if applied or not_applied:
+        note = ("Filters: " + " · ".join(applied) if applied else "") + \
+               (("; " if applied else "") + "not applicable here: " + ", ".join(not_applied) + " (national daily data)" if not_applied else "")
+    fig = F.overview_figure(d, metric, RAMADAN, STORE.models.get("incidents"), fade=set(DAY_TYPES) - dts, note=note)
     fig.update_xaxes(range=[wd["start"], wd["end"]])
     return fig
 
@@ -1016,6 +1090,11 @@ def zoom(wd, metric, sel, hours, daytypes, mob):
     h = STORE.hourly(w, r4)
     if h.is_empty():
         return F.empty_figure("No data in this window", 230)
+    flt = ([f"hours {w.hours[0]:02d}-{w.hours[1]:02d}"] if w.hours != (0, 24) else []) + \
+          ([", ".join(w.day_types).replace("holiday_like", "holiday-like")] if set(w.day_types) != set(DAY_TYPES) else [])
+    if flt or w.mob != "all":
+        title += " · " + (("only " + " · ".join(flt)) if flt else "") + \
+                 ((" · " if flt else "") + "all drop types (no hourly split by drop type)" if w.mob != "all" else "")
     unit = "hour"
     if w.span_hours > 24 * 31:                       # long windows: exact daily totals of the hourly split
         h = h.group_by("day").agg(pl.col("started").sum(), pl.col("active").sum(), pl.col("outage_s").sum(),
@@ -1042,8 +1121,9 @@ def profile_hour(wd, daytypes, mob, mode):
                             f"{what} started per usable day", "line")
 
 
-@app.callback(Output("calendar", "figure"), Input("cal-metric", "value"), Input("window", "data"))
-def calendar(metric, wd):
+@app.callback(Output("calendar", "figure"), Input("cal-metric", "value"), Input("window", "data"), Input("hours", "value"),
+              Input("daytypes", "value"))
+def calendar(metric, wd, hours, daytypes):
     s, e = parse_ts(wd["start"]), parse_ts(wd["end"])
     shape = [dict(type="rect", xref="x", yref="paper", x0=s - timedelta(hours=12), x1=e - timedelta(hours=12), y0=0, y1=1,
                   line=dict(color=P.ORANGE, width=1.5), fillcolor="rgba(0,0,0,0)")] if (s, e) != (STORE.t0, STORE.t1) else []
@@ -1051,7 +1131,10 @@ def calendar(metric, wd):
         p = Patch()
         p["layout"]["shapes"] = shape
         return p
-    fig = F.calendar_figure(STORE.hours, metric)
+    dts = set(daytypes or DAY_TYPES)
+    fade = set(STORE.days.filter(~pl.col("day_type").is_in(list(dts)) & (pl.col("day_type") != "no_data"))["day"].to_list()) \
+        if dts != set(DAY_TYPES) else None
+    fig = F.calendar_figure(STORE.hours, metric, tuple(hours or (0, 24)), fade)
     fig.update_layout(shapes=shape)
     return fig
 

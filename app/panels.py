@@ -293,8 +293,18 @@ def inspector(store: Store, cell: int, res: int, w: Window, seg: dict | None = N
     if finding:
         head = html.Div([finding_card(store, finding), head])
     if metrics.is_empty() or ev.is_empty():
-        return html.Div([head, html.P("No drop in this cell for the current window and filters. With event-triggered logging that is not proof of good coverage: "
-                                      "the fleet may simply not have passed here.", className="muted")])
+        m0 = metrics.to_dicts()[0] if metrics.height else {}
+        if store.usable_days(w).len() == 0:
+            msg = ("This window has no logging data (missing file or logging outage): nothing was recorded anywhere, so nothing can be "
+                   "said about this cell for these days - blank here is not good coverage.")
+        elif (m0.get("n_rec") or 0) > 0:
+            msg = (f"No drop started in this cell in this window and filters, but {m0['n_rec']:,} drop(s) that started elsewhere ended "
+                   "here: the signal was seen coming back in this cell (recovery evidence, the only positive sign of coverage).")
+        else:
+            msg = ("No drop in this cell for the current window and filters. With event-triggered logging that is not proof of good "
+                   "coverage: the fleet may simply not have passed here.")
+        fc = forecast_context(store, cell, res)          # the forecast is for next week: it does not depend on the window
+        return html.Div([head, *(fc if model_first else []), html.P(msg, className="muted"), *([] if model_first else fc)])
     m = metrics.to_dicts()[0]
     dur = ev["dur_s"].drop_nulls()
     med = float(dur.median() or 0)

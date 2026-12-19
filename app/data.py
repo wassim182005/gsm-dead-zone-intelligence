@@ -291,7 +291,14 @@ class Store:
         return (float(per_day.mean() or 0), dtype) if per_day.len() else None
 
     def hourly(self, w: Window, r4: int | None = None) -> pl.DataFrame:
+        """Hourly national (or r4-region) series of the window, honouring the hour-of-day and day-type filters (rows outside
+        them are left out; no-data days are kept so they stay hatched). The hourly tables carry no drop-type split."""
         base = self.hours.filter(pl.col("hour").is_between(w.start, w.end, closed="left"))
+        if w.hours != (0, 24):
+            base = base.filter(pl.col("hr").is_between(w.hours[0], w.hours[1] - 1))
+        if set(w.day_types) != set(DAY_TYPES):
+            keep = self.days.filter(pl.col("day_type").is_in(list(w.day_types)) | (pl.col("day_type") == "no_data"))["day"]
+            base = base.filter(pl.col("day").is_in(keep.implode()))
         if r4 is None:
             return base
         reg = self.hour_r4.filter((pl.col("r4") == r4) & pl.col("hour").is_between(w.start, w.end, closed="left"))
@@ -481,10 +488,16 @@ class Store:
     def weekday_profile(self, w: Window) -> pl.DataFrame:
         """Mean drops started per usable day, by weekday; honours the drop-type and hour-of-day filters."""
         usable = self.usable_days(w)
-        if w.mob == "all" and w.hours == (0, 24):
+        if w.mob == "all" and w.hours == (0, 24) and w.day_aligned:
             d = self.days.filter(pl.col("day").is_in(usable.implode()))
             return d.group_by("wd").agg(pl.col("n").mean().cast(pl.Float64).alias("per_day"), pl.len().alias("days")).sort("wd")
-        cnt = self._events(w).group_by("day").agg(pl.len().alias("n")).collect()
+        if w.mob == "all":         # part of a day (an hour window) or an hour filter: the national hourly table, exactly those hours
+            h0, h1 = w.hours
+            cnt = (self.hours.filter(pl.col("day").is_in(usable.implode()) & pl.col("hour").is_between(w.start, w.end, closed="left")
+                                     & pl.col("hr").is_between(h0, h1 - 1))
+                   .group_by("day").agg(pl.col("started").sum().alias("n")))
+        else:
+            cnt = self._events(w).group_by("day").agg(pl.len().alias("n")).collect()
         d = (pl.DataFrame({"day": usable}).join(cnt, on="day", how="left")
              .join(self.days.select("day", "wd"), on="day", how="left").with_columns(pl.col("n").fill_null(0)))
         return d.group_by("wd").agg(pl.col("n").mean().cast(pl.Float64).alias("per_day"), pl.len().alias("days")).sort("wd")

@@ -53,9 +53,9 @@ Every number here was produced by the code in this repository (`reports/*.json`,
 - an event-level Gantt that shows cross-midnight drops;
 - a backtest map of the forecast, and the rising cells ringed on the forecast map;
 - the national forecast's holiday adjustment, plotted;
-- a 7-step guided tour that resets every filter at each step.
+- an 8-step guided tour that sets the whole state at each step, every filter included.
 
-All of it is regression-tested: 21 unit tests, and 59 end-to-end checks of the running app, plus a
+All of it is regression-tested: 21 unit tests, and 60 end-to-end checks of the running app, plus a
 headless-Chrome pass.
 
 **Contents:**
@@ -200,7 +200,9 @@ Two more consistency fixes came from that review:
 - The window KPI once summed 16 M Int32 durations, which wrapped around to a negative mean drop
   when an hour filter was set. Every duration sum is now cast before adding.
 - GPS-jump drops are now described exactly. They count in national totals and timelines, but their
-  positions are never used. For windows
+  positions never place a drop on the drop maps, in a zone or in the moving/stationary split. The one
+  exception is the anomaly score (§4.3), which scores each jump at the r7 cell of its fresh end fix,
+  since its impossible speed is exactly what makes it anomalous. For windows
 of 12 h or less, the zoom chart becomes a Gantt of individual drops, clipped exactly at the window
 edges.
 
@@ -664,15 +666,18 @@ The comparison is computed only while its tab is open, so it never slows ▶ Pla
   - ▶ Play animates the weeks.
   - The time-window menu shows the matching preset, or *Custom window* after a brush, step or
     investigation.
-- **Guided tour (🎬 Tour).** Seven steps that set the whole dashboard state, every filter included,
+- **Guided tour (🎬 Tour).** Eight steps that set the whole dashboard state, every filter included,
   and explain it:
   1. the year at a glance;
   2. isolating the worst class;
-  3. the automatically discovered Oran spike;
-  4. one isolated drop of its peak day (the map framed on that segment);
-  5. hotspot trajectories;
-  6. what the data cannot see: the Evidence view and the GPS-jump week;
-  7. from discovery to decision: the Oran spike's r7 cell on the forecast map, its track record and the suggested action.
+  3. the year in motion: Play runs week by week on a fixed colour scale, with the week badge on the map
+     and the playhead on the history ribbon;
+  4. the automatically discovered Oran spike;
+  5. one isolated drop of its peak day, spelled out on the map (lost at, back at, distance, duration);
+  6. hotspot trajectories;
+  7. what the data cannot see: the Evidence view and the GPS-jump week;
+  8. from discovery to decision: the Oran spike's r7 cell on the forecast map, its track record and the
+     suggested action, written on the map itself.
 
   It makes the five-minute demonstration reproducible.
 - **Keyboard shortcuts** (`app/assets/keys.js`), for a fluid live demonstration:
@@ -940,6 +945,9 @@ steps through them; outside March the view shows the last test week.
   The top 1 % is flagged.
 - **Map:** the share of flagged drops per cell (r5–r7). The *AI* tab lists the strongest anomalies
   with the feature that makes each one unusual.
+- **GPS jumps are scored too.** A jump has no trusted start, so it is attributed to the r7 cell of its
+  end fix, and its distance and speed come from both endpoints. This is the only place where a jump's
+  positions are used; the drop maps, zones and mobility classes never use them.
 
 There is no ground truth for telemetry anomalies, so the GPS-jump rule serves as a weak label:
 ROC-AUC **0.978**. This agreement is **partly by construction**, since
@@ -1015,17 +1023,23 @@ step.
   | 14 | whole history with hours 00–23 showed a mean drop of −1.0 min | Int32 duration sums wrapped; every sum is now cast first (pipeline included) |
   | 15 | national holiday factor learned from future 2023 holidays in the backtest | factor from holidays before each origin only; MAPE 9.5 % → 11.3 % (§4.2) |
   | 16 | the Oran card said "81 % not stationary" | three classes: 703 moving, 302 stationary, 544 unknown; no causal claim |
-  | 17 | "GPS jumps excluded from every statistic" was inexact | they count in national totals; only their positions are never used |
+  | 17 | "GPS jumps excluded from every statistic" was inexact | they count in national totals; their positions are never used on the drop maps, zones or mobility split (the anomaly score places them at their end fix, §4.3) |
   | 18 | hourly counts up to 2 drops/day below daily counts | drops of unknown duration count as started (unit test added) |
   | 19 | the tour, started with hour / day-type / drop-type filters on, narrated unfiltered facts over filtered maps | every tour step resets all filters and the hexagon size |
-  | 20 | tour ◀ Back (3 → 2, 5 → 4) kept the later step's window, map or view | every step sets every output; the smoke test asserts it for all 7 steps |
+  | 20 | tour ◀ Back (3 → 2, 5 → 4) kept the later step's window, map or view | every step sets every output; the smoke test asserts it for every step |
   | 21 | tour step 4 drew all segments: the filter reset wiped the drop it had just isolated | an isolated drop remembers its window and filters and is cleared only when they really change (asserted) |
   | 22 | the forecast map drew only forecast cells with drops in the current window, unlike the eligibility rule | model maps ignore the window; legend and caption state the rule (asserted for three windows) |
   | 23 | daily bars centred on midnight: a brush or window edge cut bars in half and could add a day | bars cover exactly their day (or hour); a ribbon drag keeps the days whose bar centre it covers (asserted) |
   | 24 | 'unseen', 'held-out', FDR and coverage wording broader than the method (independent review) | narrowed in the dashboard, README, REPORT and write-up |
   | 25 | 102 of 4,995 drill-downs did not add up to the tested totals (outage days counted), and raw counts gave 'contributions' above 100 % or of the wrong sign | drill-down on the test's usable days and on the excess over the national trend; offsets reported (all 4,995 checked by `scripts/verify_drill.py`) |
+  | 26 | Reset worked only while the Compare tab was open: Dash never fires a callback while one of its inputs is missing from the page, and Reset shared a callback with a Compare-tab button (found in a live browser review) | Reset has its own callback and also restores hexagon size, tab, period B, the case and the tour; a generic check asserts no callback mixes always-present and screen-dependent inputs |
+  | 27 | unchecking every day type silently meant "all days" | the last day type cannot be unchecked |
+  | 28 | an hour compared with the previous hour showed the same full-day count twice in the weekly rhythm | partial-day windows and hour filters count exactly their hours (asserted: 5,675 vs 2,033) |
+  | 29 | the overview, calendar and zoom ignored the filters without saying so | hour and day-type filters applied (or veiled), drop type applied where the daily data allows; what cannot be applied is written on the chart |
+  | 30 | the inspector said "the fleet may not have passed here" for a no-data window, and for a cell with recoveries but no drop start | it says the window has no logging data, or that the signal was seen coming back here; a forecast cell still shows its forecast |
+  | 31 | "GPS-jump positions are never used" was not true of the anomaly map | stated exactly: never on the drop maps, zones or mobility split; the anomaly score places each jump at its end fix |
 
-  In all, 59 checks drive 251 callbacks of the running app over HTTP. A headless-Chrome pass
+  In all, 60 checks drive 258 callbacks of the running app over HTTP. A headless-Chrome pass
   clicks through the same flows. One bug was found only in the real browser and is now asserted:
   64-bit ids inside the investigated finding rounded by JavaScript.
 - **Randomised robustness test** (`scripts/fuzz_dashboard.py [n] [seed]`). It draws random

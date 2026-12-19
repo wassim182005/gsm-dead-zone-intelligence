@@ -376,7 +376,7 @@ def _filters():
     expect(len(cells(r["map.figure"])) > 0, "filtered map empty")
     rs = call("hours.value", {**st, "reset.n_clicks": 1}, ("reset.n_clicks",), "reset")
     expect(rs["hours.value"] == [0, 24] and rs["mob.value"] == "all" and rs["view.value"] == "bivariate", f"reset: {rs}")
-    sc = call("hours.value", {**st, "show-change.n_clicks": 1}, ("show-change.n_clicks",), "show change")
+    sc = call("view.value", {**st, "show-change.n_clicks": 1}, ("show-change.n_clicks",), "show change", hint="show-change")
     expect(sc.get("view.value") == "change", f"show-change: {sc}")
     ms = call("mapstate.data", {**S, "map.relayoutData": {"map.zoom": 8.2, "map.center": ALGIERS}}, ("map.relayoutData",), "pan/zoom")
     expect(ms["mapstate.data"]["zoom"] == 8.2, "map state not stored")
@@ -555,7 +555,7 @@ def _tour():
     step = call("tour.data", {**S, "tour-open.n_clicks": 1, "tour.data": None}, ("tour-open.n_clicks",), "tour open").get("tour.data")
     expect(step == 0, f"tour open -> {step}")
     seen = []
-    for k in range(7):
+    for k in range(8):
         # started with filters on (review 5): every step must restore neutral filters, or it narrates unfiltered facts on filtered maps
         r = call("window.data", {**S, "tour.data": k, "mapstate.data": S["mapstate.data"], "hours.value": [7, 9], "daytypes.value": ["weekend"],
                                  "mob.value": "stationary", "resmode.value": "r8"}, ("tour.data",), f"tour step {k + 1}", hint="tour")
@@ -568,17 +568,19 @@ def _tour():
                              "bivsel.data", "seg.data", "player.disabled") if o not in r]
         expect(not unset, f"tour step {k + 1} leaves {unset} to whatever the previous step set")
         expect("mapstate.data" in r or r.get("fitmap.data"), f"tour step {k + 1} sets no map position")
-        if k == 3:
+        if k == 2:
+            expect(r.get("player.disabled") is False and r.get("play.children") == "⏸ Pause", "tour step 3 should play the year")
+        if k == 4:
             sg = r.get("seg.data") or {}
-            expect(sg.get("start") and sg.get("ctx"), "tour step 4 should isolate a drop (with its window)")
+            expect(sg.get("start") and sg.get("ctx"), "tour step 5 should isolate a drop (with its window)")
             w4 = r["window.data"]
-            expect(sg.get("ctx", "").startswith(f"{w4['start']}|{w4['end']}|"), f"tour step 4 drop picked under another window: {sg.get('ctx')}")
+            expect(sg.get("ctx", "").startswith(f"{w4['start']}|{w4['end']}|"), f"tour step 5 drop picked under another window: {sg.get('ctx')}")
             kept = call("seg.data", {**S, "window.data": w4, "seg.data": sg}, ("hours.value",), "tour drop survives its filter reset")
-            expect(kept.get("seg.data", "x") == "x", "tour step 4: the filter reset wipes the isolated drop")
-    nxt = call("tour.data", {**S, "tour-next.n_clicks": 1, "tour.data": 6}, ("tour-next.n_clicks",), "tour end").get("tour.data", "x")
+            expect(kept.get("seg.data", "x") == "x", "tour step 5: the filter reset wipes the isolated drop")
+    nxt = call("tour.data", {**S, "tour-next.n_clicks": 1, "tour.data": 7}, ("tour-next.n_clicks",), "tour end").get("tour.data", "x")
     expect(nxt is None, "tour should close after the last step")
-    expect(seen[5] == "evidence", f"tour step 6 should show the Evidence view: {seen}")
-    return "7 steps · every output set at every step (back = forward) · filters reset · step 4 drop kept · views " + " → ".join(seen)
+    expect(seen[6] == "evidence", f"tour step 7 should show the Evidence view: {seen}")
+    return "8 steps · every output set at every step (back = forward) · filters reset · step 3 plays the year · step 5 drop kept · views " + " → ".join(seen)
 
 
 def _ribbon():
@@ -888,11 +890,11 @@ check("compare: one-click suggestions", _cmp_suggest)
 
 def _drill_decision():
     import datetime as _dt
-    tour = call("window.data", {**S, "tour.data": 6, "mapstate.data": S["mapstate.data"]}, ("tour.data",), "tour step 7", hint="tour")
+    tour = call("window.data", {**S, "tour.data": 7, "mapstate.data": S["mapstate.data"]}, ("tour.data",), "tour step 8", hint="tour")
     t7 = texts(tour.get("tour-text.children"))
     sel = tour.get("selected.data") or {}
-    expect(tour.get("view.value") == "forecast" and sel.get("res") == 7, f"tour step 7 should open an r7 cell on the forecast map: {sel}")
-    expect("carries" in t7 and "test weeks" in t7 and ("watch" in t7 or "field check" in t7), f"tour step 7 text: {t7[:160]}")
+    expect(tour.get("view.value") == "forecast" and sel.get("res") == 7, f"tour step 8 should open an r7 cell on the forecast map: {sel}")
+    expect("carries" in t7 and "test weeks" in t7 and ("watch" in t7 or "field check" in t7), f"tour step 8 text: {t7[:160]}")
     fnd = tour.get("finding.data")
     card = texts(call("inspector.children", {**S, "selected.data": {"cell": fnd["cell_s"], "res": int(fnd["res"])}, "finding.data": fnd,
                                              "window.data": {"start": fnd["week"] + "T00:00:00",
@@ -906,7 +908,7 @@ def _drill_decision():
     g = call("view.value", v, ('{"index":"%s","type":"drill-go"}.n_clicks' % sel["cell"],), "drill go", hint="drill-go")
     expect(g.get("view.value") == "forecast" and (g.get("selected.data") or {}).get("cell") == sel["cell"], f"drill go: {g}")
     rec = ins[ins.find("own track record"):][:90]
-    return f"Oran → r7 {sel['cell']} · {rec} · tour step 7 ends on a rule-based action"
+    return f"Oran → r7 {sel['cell']} · {rec} · tour step 8 ends on a rule-based action"
 
 
 check("discovery → r7 drill-down → forecast → track record → action", _drill_decision)
@@ -953,6 +955,67 @@ def _drill_sums():
 
 
 check("drill-down on the tested quantity (excess, usable days, offsets)", _drill_sums)
+
+
+def _live_review():
+    """Findings of a live browser review (Codex): Reset, empty day types, hourly weekly rhythm, honest inspector, on-map callouts."""
+    import re as _re
+    # 1. no callback may mix always-present inputs with inputs that exist only on some screens: it would silently never fire
+    lay_ids = set(_re.findall(r'"id":\s*"([^"]+)"', json.dumps(_http("/_dash-layout")[1])))
+    trap = []
+    for d in DEPS.values():
+        plain = [i["id"] for i in d["inputs"] if isinstance(i["id"], str) and not i["id"].startswith("{")]   # pattern ids: fine
+        if len(d["inputs"]) > 1 and any(i in lay_ids for i in plain) and any(i not in lay_ids for i in plain):
+            trap.append(plain)
+    expect(not trap, f"callbacks that never fire while a screen-dependent input is absent: {trap}")
+    rs = call("hours.value", {**S, "reset.n_clicks": 1}, ("reset.n_clicks",), "reset everything", hint="reset")
+    expect(rs.get("view.value") == "bivariate" and rs.get("resmode.value") == "auto" and rs.get("tabs.value") == "inspect"
+           and rs.get("mob.value") == "all" and len(rs.get("daytypes.value") or []) == 3 and "tour.data" in rs, f"reset: {rs}")
+    # 2. the hourly comparison's weekly rhythm counts that hour only, not the whole day
+    cmp_ = call("compare-body.children", {**S, "window.data": WIN["hour"], "bpreset.value": "prev"}, ("bpreset.value",), "hour vs previous hour")
+    figs = []
+
+    def walk(n):
+        if isinstance(n, dict):
+            if isinstance(n.get("props", {}).get("figure"), dict):
+                figs.append(n["props"]["figure"])
+            for x in n.values():
+                walk(x)
+        elif isinstance(n, list):
+            for x in n:
+                walk(x)
+    walk(cmp_)
+    wk = figs[1]["data"] if len(figs) > 1 else []
+
+    def nums(y):                     # Plotly 7 ships numeric arrays as base64 'bdata' blocks
+        if isinstance(y, dict) and "bdata" in y:
+            import base64, struct
+            code = {"f8": "d", "f4": "f", "i4": "i", "i2": "h", "i1": "b", "u1": "B", "u2": "H", "u4": "I", "i8": "q"}[y["dtype"]]
+            raw = base64.b64decode(y["bdata"])
+            return list(struct.unpack("<%d%s" % (len(raw) // struct.calcsize(code), code), raw))
+        return [v for v in (y or []) if isinstance(v, (int, float))]
+    ya, yb = ([sum(v for v in nums(t.get("y")) if v == v) for t in wk[:2]] + [0, 0])[:2]
+    expect(len(wk) >= 2 and ya != yb and max(ya, yb) < 20000, f"hour vs previous hour, weekly rhythm A/B totals: {ya} / {yb}")
+    # 3. honest inspector in a no-data window and for a forecast cell there
+    oct_ = {"start": "2023-10-15T00:00:00", "end": "2023-10-22T00:00:00"}
+    ins = texts(call("inspector.children", {**S, "window.data": oct_, "view.value": "forecast",
+                                            "selected.data": {"cell": "873823041ffffff", "res": 7}}, ("selected.data",), "inspector, no-data week"))
+    expect("no logging data" in ins and "Forecast in context" in ins, f"no-data inspector: {ins[:160]}")
+    # 4. the isolated drop and the decision, spelled out on the map
+    t5 = call("window.data", {**S, "tour.data": 4, "mapstate.data": S["mapstate.data"]}, ("tour.data",), "tour drop step", hint="tour")
+    m5 = call("map.figure", {**S, "window.data": t5["window.data"], "view.value": "bivariate", "selected.data": t5["selected.data"],
+                             "seg.data": t5["seg.data"], "mapstate.data": t5["mapstate.data"]}, ("seg.data",), "isolated drop callout")
+    ann = json.dumps(m5["map.figure"]["layout"].get("annotations", []))
+    expect("One drop, isolated" in ann, "no on-map callout for the isolated drop")
+    m8 = call("map.figure", {**S, "view.value": "forecast", "selected.data": {"cell": "873823041ffffff", "res": 7},
+                             "mapstate.data": {"zoom": 9.3, "center": {"lat": 35.62, "lon": -0.69}}}, ("view.value",), "decision callout")
+    ann8 = json.dumps(m8["map.figure"]["layout"].get("annotations", []))
+    expect("WATCH" in ann8 or "FIELD CHECK" in ann8, "no on-map decision for a selected flagged cell")
+    return (f"no screen-dependent callback trap · Reset restores view, hex size, tab, filters, tour · 1 h vs previous hour: "
+            f"{ya:,.0f} vs {yb:,.0f} drops/day (not the full day) · no-data inspector honest · drop + decision callouts on the map")
+
+
+check("live review fixes (Reset, day types, hourly rhythm, inspector, callouts)", _live_review)
 
 
 def _split():

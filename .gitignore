@@ -23,3 +23,6 @@ reports/_card_run1.json
 
 # real-data screenshots: derived from the confidential dataset, kept out of the public repo (Kaggle writeup only)
 docs/screens/
+
+# other assistants' handoff notes (internal)
+codex.md
