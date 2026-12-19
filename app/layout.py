@@ -84,6 +84,7 @@ def build(store) -> html.Div:
         dcc.Store(id="mapstate", data={"zoom": 4.6, "center": {"lat": 31.0, "lon": 2.6}}),
         dcc.Store(id="selected", data=None),
         dcc.Store(id="tour-scroll", data=None),
+        dcc.Store(id="gl", data=True),                  # False: no WebGL 2 here, the map is drawn as SVG
         dcc.Store(id="xmode", data=True),              # the executive view is on (keys.js keeps it in step with the body class)
         dcc.Store(id="seg", data=None),                 # one isolated drop (start -> end) of the selected cell
         dcc.Store(id="finding", data=None),             # the discovery being investigated

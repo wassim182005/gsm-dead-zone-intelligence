@@ -24,6 +24,34 @@
   }
   document.body ? document.body.classList.add("exec") : document.addEventListener("DOMContentLoaded", function () { document.body.classList.add("exec"); });
   setTimeout(function () { document.body && document.body.classList.add("swept"); }, 4500);   // the trace sweeps in once, never again
+
+  // ---- WebGL 2: the interactive map needs it. Without it (or if the GPU context is lost) the server draws the map as SVG.
+  function setGL(v) { if (window.dash_clientside && window.dash_clientside.set_props) { window.dash_clientside.set_props("gl", {data: v}); return true; } return false; }
+  function hasGL2() { try { return !!document.createElement("canvas").getContext("webgl2"); } catch (e) { return false; } }
+  var glTries = 0, glTimer = setInterval(function () {
+    glTries += 1;
+    if (!document.getElementById("map") || !(window.dash_clientside && window.dash_clientside.set_props)) { if (glTries > 120) clearInterval(glTimer); return; }
+    clearInterval(glTimer);
+    if (!hasGL2()) { setGL(false); return; }
+    // watchdog: a map container that never got its WebGL canvas is a blank map
+    setTimeout(function () {
+      var plot = document.querySelector("#map .js-plotly-plot");
+      if (plot && plot.querySelector(".maplibregl-map") && !plot.querySelector("canvas.maplibregl-canvas")) setGL(false);
+    }, 9000);
+  }, 250);
+  document.addEventListener("webglcontextlost", function (e) { if (e.target && e.target.closest && e.target.closest("#map")) setGL(false); }, true);
+
+  // ---- the executive brief always fits the screen: its own scroll area ends at the bottom of the window
+  function fitSide() {
+    var s = document.querySelector(".side");
+    if (!s) return;
+    if (!document.body.classList.contains("exec") || window.innerWidth <= 1250) { s.style.maxHeight = ""; return; }
+    var top = Math.max(s.getBoundingClientRect().top, 0);
+    s.style.maxHeight = Math.max(300, window.innerHeight - top - 10) + "px";
+  }
+  window.addEventListener("scroll", function () { window.requestAnimationFrame(fitSide); }, {passive: true});
+  window.addEventListener("resize", fitSide);
+  setInterval(fitSide, 800);
   document.addEventListener("click", function (e) {
     var b = e.target && e.target.closest && e.target.closest("#present");
     if (b) { togglePresent(); e.preventDefault(); }

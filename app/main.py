@@ -491,8 +491,8 @@ def clear_seg(wd, hours, daytypes, mob, seg):
               Input("window", "data"), Input("hours", "value"), Input("daytypes", "value"), Input("mob", "value"),
               Input("view", "value"), Input("resmode", "value"), Input("basemap", "value"), Input("mapstate", "data"),
               Input("selected", "data"), Input("bpreset", "value"), Input("seg", "data"), Input("player", "disabled"),
-              Input("bivsel", "data"), Input("xmode", "data"), State("drawn", "data"))
-def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset, seg, paused, bivsel, xmode, drawn):
+              Input("bivsel", "data"), Input("xmode", "data"), Input("gl", "data"), State("drawn", "data"))
+def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset, seg, paused, bivsel, xmode, gl, drawn):
     w = window_of(wd, hours, daytypes, mob)
     zoom, center = ms.get("zoom", DEFAULT_ZOOM), ms.get("center", DEFAULT_CENTER)
     res = res_for_zoom(zoom) if resmode == "auto" else int(resmode)
@@ -596,7 +596,8 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
         ref = STORE.cell_metrics(res, Window(STORE.t0, STORE.t1, w.hours, w.day_types, w.mob))
     seg_ok = bool(sel and seg and w.start <= datetime.strptime(seg["start"], "%a %d %b %Y %H:%M:%S") < w.end)
     fig, spec = F.map_figure(df, ref, view, res, center, zoom, basemap, sel_cell, segs, jumps, seg if seg_ok else None,
-                             uirev=f"map{(ms or {}).get('fly', 0)}", isolate=bivsel if view == "bivariate" else None)
+                             uirev=f"map{(ms or {}).get('fly', 0)}", isolate=bivsel if view == "bivariate" else None,
+                             gl=gl is not False)
     if view == "bivariate" and bivsel is not None:
         fx, fy = ["rare", "moderate", "frequent"], ["short", "medium", "long"]
         note += (f" · showing only {fx[bivsel % 3]} and {fy[bivsel // 3]} drops ({(spec.get('counts') or [0] * 10)[bivsel]:,} cells); "
@@ -715,6 +716,8 @@ def select_cell(click, _c, _r, wd, hours, daytypes, mob):
     if isinstance(cd, list) and len(cd) > 1 and cd[0] in ("rise", "cell7"):   # a ring / dot of an r7 overlay: open that r7 cell
         return {"cell": cd[1], "res": 7}, "inspect", None
     loc = pt.get("location")
+    if not loc and isinstance(cd, list) and cd and isinstance(cd[0], str) and h3.is_valid_cell(cd[0]):
+        loc = cd[0]                                  # the SVG map (no WebGL 2): the hexagon's id travels in customdata
     if not loc:
         return no_update, no_update, no_update
     # keep the H3 id as a string: JSON numbers are doubles and would corrupt the 64-bit id
@@ -946,15 +949,15 @@ def time_readings(wd, hours, daytypes, mob):
 # ============================================================================ guided demo tour
 TOUR = [
     ("Where are the biggest problems?",
-     "Five zones hold 31 % of all weak-signal time; the worst, near Algiers, holds 22 % on its own. Darker areas suffer more "
-     "often and for longer; blank areas have no data, which is not good coverage."),
+     "Five zones hold 31 % of all weak-signal time, and the zone near Algiers alone holds 22 %. Darker hexagons fail more "
+     "often and for longer; blank means no data, not good coverage."),
     ("How serious is it?",
-     "About 2,900 hours of weak signal every day. 22 small areas are getting worse (orange dots), 12 are improving (blue), and "
-     "276 are affected all year (black)."),
+     "About 2,900 hours of weak signal every day. Over the 13 months, 22 small areas got worse (orange), 12 improved (blue) "
+     "and 276 stayed affected all year (black)."),
     ("When does it fail?", "__WHEN__"),
     ("A hidden incident",
-     "Near Oran, weak-signal events jumped ×3.9 in one week while the national total stayed flat. It is a local problem no "
-     "national report would show; the data alone cannot say what caused it."),
+     "Near Oran, events jumped ×3.9 in one week while the national total stayed flat. A local problem no national report "
+     "would show; the data cannot say what caused it."),
     ("What should we do next?",
      "Fix the Algiers zone first, then check the 16 areas where the forecast has a good record, and watch the others. For Oran: "),
 ]
@@ -968,9 +971,9 @@ def _when_text() -> str:
     h = STORE.hours.filter(pl.col("day").is_in(u["day"].implode())).group_by("hr").agg(pl.col("started").sum())
     work = float(h.filter(pl.col("hr").is_between(7, 18))["started"].sum()) / max(float(h["started"].sum()), 1.0)
     ratio = m.get("workday", 0) / max(m.get("weekend", 1), 1)
-    return (f"A working day logs {ratio:.0f} times more weak-signal events than a Friday or Saturday, and {work * 100:.0f} % happen "
-            "between 07:00 and 19:00: the problems follow the fleet, so fewer events can mean fewer vehicles, not better coverage. "
-            "The hatched weeks are a logging outage: no data, never a calm period.")
+    return (f"A working day logs {ratio:.0f}× more events than a Friday or Saturday, and {work * 100:.0f} % happen between 07:00 "
+            "and 19:00. The events follow the fleet: fewer events can mean fewer vehicles, not better coverage. Hatched weeks are a "
+            "logging outage, not a calm period.")
 
 
 TOUR[TOUR_KEYS.index("when")] = ("When does it fail?", _when_text())
@@ -1090,7 +1093,8 @@ def tour_apply(step, ms, fit):
                          f"(about {fc['pred']:,.0f} events, probably between {fc['lo']:,.0f} and {fc['hi']:,.0f}), ")
             if d["rec"]:
                 ins = sum(r["lo"] <= r["actual"] <= r["hi"] for r in d["rec"])
-                text += (f"but for this area its past forecasts were right only {ins} time{'s' if ins != 1 else ''} in {len(d['rec'])}. ")
+                text += (f"but for this area its past forecasts landed inside their range only {ins} time{'s' if ins != 1 else ''} "
+                         f"in {len(d['rec'])}. ")
             if d["act"]:
                 text += ("Recommendation: plan a field check." if d["act"][2] == "act"
                          else f"Recommendation: watch it, and send a crew only if next week exceeds {fc['hi']:,.0f} events.")

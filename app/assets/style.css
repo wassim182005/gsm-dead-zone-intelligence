@@ -591,7 +591,6 @@ body .ex-btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:5px; }
   body .controls { padding-top:2px; padding-bottom:2px; }
   body .ribbon { padding-bottom:6px; margin-bottom:10px; }
   body .rb-k { display:none; }
-  body.exec .ex-zone:nth-child(n+6) { display:none; }
   body.exec .legend .lg-lead, body.exec .legend .biv-txt { font-size:11.5px; }
   body.exec .map-graph { height:calc(100vh - 250px); }
 }
@@ -617,4 +616,26 @@ body.exec .ex-act:has(#ex-disc) .ex-btns { display:inline-flex; margin:0 0 0 6px
   body.exec .btn.small { padding:2px 7px; }
   body.exec .exec-panel { gap:7px; }
 }
-@media (max-height: 740px) { body.exec .ex-zone:nth-child(n+5) { display:none; } body.exec .ex-lead b { font-size:16px; } body.exec .ex-num { font-size:18px; } }
+
+
+/* ============ reliability pass ============ */
+/* full-bleed bands without clip-path: clip-path cut the period menu and the Filters panel off at the band's edge */
+body .top, body .timebar { clip-path:none; box-shadow:none; border-image:linear-gradient(var(--night), var(--night)) fill 0 / 0 / 0 100vmax; }
+body .top { box-shadow:0 1px 0 var(--night-rule); }
+body .timebar { position:relative; z-index:28; }
+body .controls .pop-body { z-index:40; }
+/* the brief scrolls inside itself (keys.js sizes it to the window), so nothing in it is ever out of reach */
+body.exec .side { display:block; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+body.exec .side::after { content:""; position:sticky; bottom:-18px; display:block; height:18px; margin:0 -20px -18px;
+  background:linear-gradient(rgba(255,255,255,0), #fff); pointer-events:none; }
+@media (max-width: 1250px) { body.exec .side { overflow:visible; } }
+/* story captions that read from the back of a room */
+body .tour p { font-size:15px; line-height:1.45; max-width:120ch; }
+body .tour-t { font-size:19px; }
+body .tour-k { font-size:13px; }
+@media (max-height: 820px) { body .tour p { font-size:14px; } body .tour { padding:9px 14px; } }
+/* menu options and checkbox labels in sentence case (the old uppercase rule reached every label inside a control) */
+body .ctl label { text-transform:none; letter-spacing:0; font-size:13.5px; color:var(--graphite); }
+body .ctl > label { font-family:var(--din); font-size:12px; color:var(--slate); }
+@media (max-width: 700px) { body .timebar .controls, body .timebar .timebox { flex-wrap:wrap; } body .timebar .controls { row-gap:8px; } }
+@media (max-width: 700px) { body .timebar .controls { flex:1 1 100%; min-width:0; } body .timebar .controls .ctl { min-width:0; max-width:100%; } }

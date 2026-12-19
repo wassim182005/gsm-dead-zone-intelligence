@@ -446,8 +446,8 @@ def _track_record(store) -> str:
     chk = (((store.models.get("model_card") or {}).get("hotspot", {}).get("by_resolution") or {}).get("r7", {}).get("rise") or {})
     if chk.get("rose") is None or chk.get("base_rose") is None:
         return ""
-    return (f": in past weeks {chk['rose'] * 100:.0f} % of flagged areas did, vs {chk['base_rose'] * 100:.0f} % of similar areas. "
-            "A lead, not a certainty")
+    return (f". In the backtest, {chk['rose'] * 100:.0f} % of flagged areas rose above their recent level the next week, vs "
+            f"{chk['base_rose'] * 100:.0f} % of unflagged areas of similar size: a lead, not a certainty")
 
 
 def _fleet_ratio(store) -> float:

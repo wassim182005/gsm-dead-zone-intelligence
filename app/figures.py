@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+import math
+
 import h3
 import numpy as np
 import plotly.graph_objects as go
@@ -121,8 +123,9 @@ def encode(df: pl.DataFrame, view: str, ref: pl.DataFrame | None = None) -> tupl
 def map_figure(df: pl.DataFrame, ref: pl.DataFrame, view: str, res: int, center: dict, zoom: float,
                basemap: str, selected: int | None, segs: pl.DataFrame | None,
                jumps: pl.DataFrame | None = None, seg: dict | None = None, uirev: str = "map",
-               isolate: int | None = None) -> tuple[go.Figure, dict]:
+               isolate: int | None = None, gl: bool = True) -> tuple[go.Figure, dict]:
     fig = go.Figure()
+    svg = None
     legend: dict = {"type": "none"}
     if df.height:
         code, colors, legend = encode(df, view, ref)
@@ -144,7 +147,10 @@ def map_figure(df: pl.DataFrame, ref: pl.DataFrame, view: str, res: int, center:
             [("reliable (n >= 30)", "uncertain (5-29 events)", "sparse (< 5 events)")[u] for u in df["unc"].to_list()],
             df["extra"].to_list() if "extra" in df.columns else [""] * df.height,
         ))
-        fig.add_trace(go.Choroplethmap(
+        if not gl:
+            svg = (df, code, colors, cd, view)
+        else:
+          fig.add_trace(go.Choroplethmap(
             geojson=geojson(df["cell"].to_list()), locations=ids, z=[int(v) for v in code], featureidkey="id",
             colorscale=P.discrete_scale(colors), zmin=-0.5, zmax=len(colors) - 0.5, showscale=False,
             # uncertainty is part of the picture: in the bivariate view, cells with 5-29 drops are drawn faded
@@ -162,7 +168,9 @@ def map_figure(df: pl.DataFrame, ref: pl.DataFrame, view: str, res: int, center:
             ) % res,
             name="cells",
         ))
-    else:                                           # keep a map (basemap + overlays) even when nothing is drawn
+    if not gl:
+        return map_figure_svg(svg, res, center, zoom, selected, uirev), legend
+    if not df.height:                               # keep a map (basemap + overlays) even when nothing is drawn
         fig.add_trace(go.Scattermap(lat=[], lon=[], mode="markers", showlegend=False, hoverinfo="skip"))
     if selected is not None:
         sid = h3.int_to_str(int(selected))
@@ -183,6 +191,59 @@ def map_figure(df: pl.DataFrame, ref: pl.DataFrame, view: str, res: int, center:
         paper_bgcolor=P.SURFACE,
     )
     return fig, legend
+
+
+MAP_HOVER_SVG = ("<b>%{customdata[0]}</b><br>Drops (< 30 %%): %{customdata[1]:,} · %{customdata[2]:.2f}/usable day<br>"
+                 "Mean drop: %{customdata[5]:.1f} min · degraded on %{customdata[6]:.0f}%% of usable days<br>"
+                 "<i>%{customdata[12]}</i><extra></extra>").replace("%%", "%")
+
+
+def map_figure_svg(svg, res: int, center: dict, zoom: float, selected: int | None, uirev: str) -> go.Figure:
+    """The same hexagons, colours, hover and click drawn as plain SVG: for a browser or projector PC without WebGL 2
+    (the interactive map then stays blank). No basemap, so it also works offline; a few city names give the bearings."""
+    from gsm.zones import CITIES
+    fig = go.Figure()
+    lat0, lon0 = float(center.get("lat", 31.0)), float(center.get("lon", 2.6))
+    k = math.cos(math.radians(lat0))
+    half = 0.5 * 980 * 360 / (512 * 2 ** float(zoom))          # half the width of a ~980 px map, in degrees of longitude
+    if svg is not None:
+        df, code, colors, cd, view = svg
+        unc = df["unc"].to_numpy()
+        cells = df["cell"].to_list()
+        groups: dict = {}
+        for i, c in enumerate(cells):
+            groups.setdefault((int(code[i]), bool(unc[i] == 0) or view != "bivariate"), []).append(c)
+        for (cls, solid), cl in sorted(groups.items()):
+            xs, ys = [], []
+            for c in cl:
+                b = h3.cell_to_boundary(h3.int_to_str(int(c)))
+                ys += [p[0] for p in b] + [b[0][0], None]
+                xs += [p[1] for p in b] + [b[0][1], None]
+            fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor=colors[cls], opacity=0.92 if solid else 0.45,
+                                     line=dict(width=0.5, color="rgba(255,255,255,0.85)"), hoverinfo="skip", showlegend=False))
+        fig.add_trace(go.Scatter(x=df["clon"].to_list(), y=df["clat"].to_list(), mode="markers", showlegend=False,
+                                 marker=dict(size=10, opacity=0), customdata=cd, hovertemplate=MAP_HOVER_SVG, name="cells"))
+    if selected is not None:
+        b = h3.cell_to_boundary(h3.int_to_str(int(selected)))
+        for width, color in ((6, "#ffffff"), (3, P.INK)):
+            fig.add_trace(go.Scatter(x=[p[1] for p in b] + [b[0][1]], y=[p[0] for p in b] + [b[0][0]], mode="lines",
+                                     line=dict(width=width, color=color), hoverinfo="skip", showlegend=False))
+    major = {"Algiers", "Oran", "Constantine", "Annaba", "Setif", "Sétif", "Batna", "Bechar", "Béchar", "Ouargla", "Ghardaia",
+             "Ghardaïa", "Tamanrasset", "Adrar", "In Salah", "Biskra", "Tlemcen"}
+    pool = [c for c in CITIES if c[0] in major] if zoom < 7 else list(CITIES)     # bearings, not clutter, at national scale
+    cx = [c for c in pool if abs(c[2] - lon0) < half * 1.1 and abs(c[1] - lat0) < half * 0.75]
+    fig.add_trace(go.Scatter(x=[c[2] for c in cx], y=[c[1] for c in cx], mode="markers+text", text=[c[0] for c in cx],
+                             textposition="top center", textfont=dict(size=11, color=P.INK_2), hoverinfo="skip", showlegend=False,
+                             marker=dict(size=4, color=P.INK_2)))
+    fig.add_annotation(text="Simplified map: this browser cannot draw the interactive map (WebGL 2 unavailable). "
+                            "Colours, hover and clicks work the same.", x=0.01, y=0.01, xref="paper", yref="paper",
+                       xanchor="left", yanchor="bottom", showarrow=False, align="left", font=dict(size=11, color=P.INK),
+                       bgcolor="rgba(255,255,255,0.9)", borderpad=4)
+    fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), uirevision=uirev, plot_bgcolor="#f3f6f7", paper_bgcolor=P.SURFACE,
+                      dragmode="pan", font=dict(family=P.FONT), hoverlabel=dict(font=dict(family=P.FONT, size=12), bgcolor="white"),
+                      xaxis=dict(visible=False, range=[lon0 - half, lon0 + half]),
+                      yaxis=dict(visible=False, range=[lat0 - half * 0.62, lat0 + half * 0.62], scaleanchor="x", scaleratio=1 / k))
+    return fig
 
 
 # one record per drop, shared by the map hover, the click-to-isolate store and the inspector card
