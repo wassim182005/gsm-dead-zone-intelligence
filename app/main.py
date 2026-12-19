@@ -757,9 +757,10 @@ def zones_csv(n, wd, hours, daytypes, mob):
 
 @app.callback(Output("mapstate", "data", allow_duplicate=True), Output("selected", "data", allow_duplicate=True),
               Output("tabs", "value", allow_duplicate=True), Output("finding", "data", allow_duplicate=True),
-              Input({"type": "zone-go", "index": ALL}, "n_clicks"), State("mapstate", "data"), State("window", "data"),
+              Input({"type": "zone-go", "index": ALL}, "n_clicks"), Input({"type": "ex-zone", "index": ALL}, "n_clicks"),
+              State("mapstate", "data"), State("window", "data"),
               State("hours", "value"), State("daytypes", "value"), State("mob", "value"), prevent_initial_call=True)
-def zone_go(clicks, ms, wd, hours, daytypes, mob):
+def zone_go(clicks, ex_clicks, ms, wd, hours, daytypes, mob):
     """Fly to a priority zone and open its worst cell."""
     trig = ctx.triggered_id
     if not isinstance(trig, dict) or not ctx.triggered or not ctx.triggered[0].get("value"):
@@ -790,6 +791,41 @@ def rise_go(clicks, ms):
     r = rows[0]
     ms = {**(ms or {}), "center": {"lat": r["lat"], "lon": r["lon"]}, "zoom": 9.0, "fly": (ms or {}).get("fly", 0) + 1}
     return "forecast", ms, {"cell": r["cell_s"], "res": 7}, "inspect", None
+
+
+@app.callback(Output("view", "value", allow_duplicate=True), Output("mapstate", "data", allow_duplicate=True),
+              Output("selected", "data", allow_duplicate=True), Output("player", "disabled", allow_duplicate=True),
+              Input("ex-rise", "n_clicks"), State("mapstate", "data"), prevent_initial_call=True)
+def ex_rise(n, ms):
+    """Executive view: the areas expected to get worse, ringed on the forecast map (dark = check, blue = watch)."""
+    if not n:
+        return (no_update,) * 4
+    return "forecast", {"zoom": 6.1, "center": {"lat": 35.3, "lon": 3.0}, "fly": (ms or {}).get("fly", 0) + 1}, None, True
+
+
+@app.callback(Output("window", "data", allow_duplicate=True), Output("bpreset", "value", allow_duplicate=True),
+              Output("view", "value", allow_duplicate=True), Output("mapstate", "data", allow_duplicate=True),
+              Output("selected", "data", allow_duplicate=True), Output("finding", "data", allow_duplicate=True),
+              Output("player", "disabled", allow_duplicate=True),
+              Input("ex-disc", "n_clicks"), State("mapstate", "data"), prevent_initial_call=True)
+def ex_disc(n, ms):
+    """Executive view: open the Oran case (the change map of its two weeks, the cell selected, the case file)."""
+    if not n:
+        return (no_update,) * 7
+    f = finding_record(1)
+    week = datetime.fromisoformat(f["week"])
+    return ({"start": week.isoformat(), "end": (week + timedelta(days=7)).isoformat()}, "prev", "change",
+            {"center": {"lat": f["lat"], "lon": f["lon"]}, "zoom": FLY_ZOOM.get(int(f["res"]), 8.0), "fly": (ms or {}).get("fly", 0) + 1},
+            {"cell": f["cell_s"], "res": int(f["res"])}, f, True)
+
+
+@app.callback(Output("rise-csv", "data", allow_duplicate=True), Input("ex-dl", "n_clicks"), prevent_initial_call=True)
+def ex_download(n):
+    if not n:
+        return no_update
+    hz = (STORE.models.get("model_card") or {}).get("hotspot", {}).get("origin", "")
+    import re as _re
+    return dcc.send_string(panels.rise_csv(STORE), f"field_checks_next_week_{_re.sub(r'[^0-9A-Za-z]+', '_', str(hz)).strip('_')}.csv")
 
 
 @app.callback(Output("rise-csv", "data"), Input("rise-dl", "n_clicks"), prevent_initial_call=True)
@@ -859,37 +895,26 @@ def case_day(click):
 
 # ============================================================================ guided demo tour
 TOUR = [
-    ("The year at a glance",
-     "16.1 million weak-signal events in 13 months, on one map. Darker areas suffer more often and for longer; blank areas "
-     "have no data, which is not the same as good coverage."),
-    ("Where to act first",
-     "One click keeps only the worst areas: frequent AND long signal losses. These are the first candidates for network "
-     "investment."),
-    ("The year in motion",
-     "Thirteen months, week by week. Watch autumn 2023 go blank - a gap in the data, not a network repair - and the map "
-     "refill in December."),
+    ("Where are the biggest problems?",
+     "Five zones hold 31 % of all weak-signal time; the worst, near Algiers, holds 22 % on its own. Darker areas suffer more "
+     "often and for longer; blank areas have no data, which is not good coverage."),
+    ("How serious is it?",
+     "About 2,900 hours of weak signal every day. 22 small areas are getting worse (orange dots), 12 are improving (blue), and "
+     "276 are affected all year (black)."),
     ("A hidden incident",
-     "Near Oran, weak-signal events jumped ×3.9 in one week while the national total stayed flat. The peak was Thursday 1 June "
-     "2023: 1,549 events at 201 places - a local problem, invisible in national figures; the data alone cannot say what caused it."),
-    ("One event, from start to finish",
-     "Every event has a start and an end: the dot is where the signal was lost, the ring where it came back."),
-    ("Getting worse or better",
-     "22 small areas got worse over the year (orange dots), 12 improved (blue dots), and 276 are problems all year round "
-     "(black). Worsening areas are where to act before problems become permanent."),
-    ("What the data cannot see",
-     "Blank means no data, not good coverage. And 97 % of GPS errors came from one 8-day fault of the data collector in "
-     "December: a data issue, kept off the map."),
-    ("From insight to action",
-     "Back to Oran: "),
+     "Near Oran, weak-signal events jumped ×3.9 in one week while the national total stayed flat. It is a local problem no "
+     "national report would show; the data alone cannot say what caused it."),
+    ("What should we do next?",
+     "Fix the Algiers zone first, check the 16 areas the forecast trusts, and watch the others. For Oran: "),
 ]
-TOUR_KEYS = ["year", "worst", "play", "change", "drop", "traj", "cannot", "decide"]   # one per TOUR step, in order
+TOUR_KEYS = ["year", "traj", "change", "decide"]   # one per TOUR step, in order
 
 
 @app.callback(Output("tour", "data"), Input("tour-open", "n_clicks"), Input("tour-next", "n_clicks"), Input("tour-prev", "n_clicks"),
-              Input("tour-close", "n_clicks"), State("tour", "data"), prevent_initial_call=True)
-def tour_nav(_o, _n, _p, _c, step):
+              Input("tour-close", "n_clicks"), Input("story-open", "n_clicks"), State("tour", "data"), prevent_initial_call=True)
+def tour_nav(_o, _n, _p, _c, _s, step):
     t = ctx.triggered_id
-    if t == "tour-open":
+    if t in ("tour-open", "story-open"):
         return 0
     if t == "tour-close" or step is None:
         return None

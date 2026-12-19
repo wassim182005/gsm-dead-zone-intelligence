@@ -15,9 +15,18 @@
     if (b) b.textContent = on ? "⛶ Exit" : "⛶ Present";
     window.dispatchEvent(new Event("resize"));     // let the Plotly graphs re-fit their new containers
   }
+  function toggleExec() {          // executive view <-> the complete analytical dashboard (body class, as the presentation mode)
+    var on = document.body.classList.toggle("exec");
+    var b = document.getElementById("explore");
+    if (b) b.textContent = on ? "⇄ Explore the full data" : "⇄ Back to the executive view";
+    window.dispatchEvent(new Event("resize"));
+  }
+  document.body ? document.body.classList.add("exec") : document.addEventListener("DOMContentLoaded", function () { document.body.classList.add("exec"); });
   document.addEventListener("click", function (e) {
     var b = e.target && e.target.closest && e.target.closest("#present");
     if (b) { togglePresent(); e.preventDefault(); }
+    var x = e.target && e.target.closest && e.target.closest("#explore");
+    if (x) { toggleExec(); e.preventDefault(); }
   });
   function tourOpen() {
     var box = document.getElementById("tour-box");
@@ -32,7 +41,8 @@
     else if (k === "ArrowRight") done = tourOpen() ? click("tour-next") : click("step-next");
     else if (k === "ArrowLeft") done = tourOpen() ? click("tour-prev") : click("step-prev");
     else if (k === "z" || k === "Z") done = click("zoom-out");
-    else if (k === "t" || k === "T") done = click("tour-open");
+    else if (k === "t" || k === "T") done = click(document.body.classList.contains("exec") ? "story-open" : "tour-open");
+    else if (k === "e" || k === "E") { toggleExec(); done = true; }
     else if (k === "Escape") done = tourOpen() && click("tour-close");
     else if (k === "r" || k === "R") done = click("reset");
     else if (k === "p" || k === "P") { togglePresent(); done = true; }

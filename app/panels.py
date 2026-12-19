@@ -440,6 +440,70 @@ def headlines(store: Store) -> html.Div:
     return out
 
 
+def exec_panel(store: Store) -> html.Div:
+    """Executive view: the three questions a decision-maker asks, answered with the same numbers as the analysis."""
+    if "exec" in _CACHE:
+        return _CACHE["exec"]
+    w = store.full_window()
+    z, k = store.zones(w), store.kpis(w)
+    nat = k["dur_started_h"] / max(k["usable_days"], 1)
+    per_day = k["degraded_h"] / max(k["usable_days"], 1)
+    blocks = []
+    # 1. where
+    rows = []
+    for r in z.head(5).iter_rows(named=True):
+        share = r["deg_h_day"] / nat * 100
+        rows.append(html.Div(className="ex-zone", children=[
+            html.Span(f"{int(r['prio'])}", className="ex-rank"),
+            html.Div([html.Div(r["place"], className="ex-place"),
+                      html.Div(className="ex-bar", children=html.Span(style={"width": f"{min(share / 25 * 100, 100):.0f}%"}))], className="ex-zmid"),
+            html.Span(f"{share:.0f} %", className="ex-share"),
+            html.Button("Show", id={"type": "ex-zone", "index": int(r["prio"])}, className="btn small")]))
+    top5 = z.head(5)["deg_h_day"].sum() / nat * 100 if not z.is_empty() else 0
+    blocks.append(html.Div(className="ex-block", children=[
+        html.Div("1 · Where are the biggest problems?", className="ex-q"),
+        html.Div([html.B(f"{top5:.0f} %"), " of all weak-signal time sits in just 5 zones."], className="ex-lead"),
+        *rows]))
+    # 2. how serious
+    tr = store.models.get("trajectories")
+    c = dict(tr.filter(pl.col("res") == 7).group_by("trajectory").len().iter_rows()) if tr is not None else {}
+    ch = store.models.get("changes")
+    f = ch.row(0, named=True) if ch is not None and ch.height else None
+    facts = [html.Div(className="ex-fact", children=[html.Span(f"{per_day:,.0f} h", className="ex-num"),
+                                                      html.Span("of weak signal every day, across the fleet's routes")])]
+    if c:
+        facts.append(html.Div(className="ex-fact", children=[html.Span(f"{c.get('emerging', 0)} ↑", className="ex-num up"),
+                                                             html.Span(f"small areas getting worse, {c.get('fading', 0)} improving, "
+                                                                       f"{c.get('persistent', 0)} affected all year")]))
+    if f:
+        facts.append(html.Div(className="ex-fact", children=[html.Span(f"×{f['n_now'] / max(f['n_prev'], 1):.1f}", className="ex-num up"),
+                                                             html.Span(f"a hidden incident near Oran (week of {f['week']:%d %b %Y}), "
+                                                                       "invisible in national figures")]))
+    blocks.append(html.Div(className="ex-block", children=[html.Div("2 · How serious is it?", className="ex-q"), *facts]))
+    # 3. what next
+    sp = rise_split(store)
+    first = z.row(0, named=True) if not z.is_empty() else None
+    acts = []
+    if first:
+        acts.append(html.Div(className="ex-act", children=[html.Span("A", className="ex-step"), html.Div([
+            html.B(f"Fix the {first['place']} zone first."), f" It alone holds {first['deg_h_day'] / nat * 100:.0f} % of all weak-signal time."])]))
+    if sp["n"]:
+        acts.append(html.Div(className="ex-act", children=[html.Span("B", className="ex-step"), html.Div([
+            html.B(f"Send field checks to {sp['act']} areas next week"), f", and watch {sp['watch']} more: the forecast expects them to "
+            "get worse.", html.Div([html.Button("Show them on the map", id="ex-rise", className="btn small"),
+                                    html.Button("↓ Download the list", id="ex-dl", className="btn small")], className="ex-btns")])]))
+    if f:
+        acts.append(html.Div(className="ex-act", children=[html.Span("C", className="ex-step"), html.Div([
+            html.B("Ask the operator about the Oran incident."), " Its case file is ready.",
+            html.Div(html.Button("Open the case", id="ex-disc", className="btn small"), className="ex-btns")])]))
+    blocks.append(html.Div(className="ex-block ex-next", children=[html.Div("3 · What should we do next?", className="ex-q"), *acts]))
+    out = html.Div(className="exec-panel", children=blocks + [
+        html.P("Blank map areas have no data: unknown, not good coverage. Figures cover Mar 2023 - Mar 2024, per day with data.",
+               className="ex-foot")])
+    _CACHE["exec"] = out
+    return out
+
+
 def priorities(store: Store, w: Window) -> html.Div:
     """Where to act first: dead-zone zones of the window, with trend and a sensitivity check of their rank."""
     if store.usable_days(w).len() == 0:
@@ -466,6 +530,7 @@ def priorities(store: Store, w: Window) -> html.Div:
             html.Td(f"{r['deg_h_day']:,.0f}"), html.Td(trend), html.Td(robust),
             html.Td(html.Button("Go", id={"type": "zone-go", "index": int(r["prio"])}, className="btn small"))]))
     return html.Div([
+        exec_panel(store) if store.is_full(w) else None,
         headlines(store) if store.is_full(w) else None,
         intro,
         html.Table(rows, className="tbl zones"),

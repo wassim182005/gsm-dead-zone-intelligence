@@ -78,6 +78,12 @@ def build(store) -> html.Div:
                 kpi("k-jump", "GPS errors (flagged)"),
             ]),
             html.Div(className="window-label", id="window-label"),
+            html.Div(className="exec-head", children=[
+                html.Div("Where the mobile signal fails, how serious it is, and what to do next", className="exec-tagline"),
+                html.Button("▶ The story in 4 steps", id="story-open", className="btn exec-story"),
+                html.Button("⇄ Explore the full data", id="explore", className="btn exec-explore",
+                            title="Switch between this executive view and the complete analytical dashboard"),
+            ]),
         ]),
         html.Div(className="bias-strip", children=[
             html.Span("i", className="bias-i"), html.B("What the data records: "),

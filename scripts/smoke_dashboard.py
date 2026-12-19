@@ -10,6 +10,7 @@ and exits 1 if any check failed. Run it on the demo laptop before presenting.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -558,7 +559,10 @@ def _tour():
     step = call("tour.data", {**S, "tour-open.n_clicks": 1, "tour.data": None}, ("tour-open.n_clicks",), "tour open").get("tour.data")
     expect(step == 0, f"tour open -> {step}")
     seen = []
-    for k in range(8):
+    first = call("window.data", {**S, "tour.data": 0, "mapstate.data": S["mapstate.data"]}, ("tour.data",), "tour step count", hint="tour")
+    m = re.search(r"Guided tour · 1 / (\d+)", texts(first.get("tour-text.children")))
+    N = int(m.group(1)) if m else 8
+    for k in range(N):
         # started with filters on (review 5): every step must restore neutral filters, or it narrates unfiltered facts on filtered maps
         r = call("window.data", {**S, "tour.data": k, "mapstate.data": S["mapstate.data"], "hours.value": [7, 9], "daytypes.value": ["weekend"],
                                  "mob.value": "stationary", "resmode.value": "r8"}, ("tour.data",), f"tour step {k + 1}", hint="tour")
@@ -571,19 +575,20 @@ def _tour():
                              "bivsel.data", "seg.data", "player.disabled") if o not in r]
         expect(not unset, f"tour step {k + 1} leaves {unset} to whatever the previous step set")
         expect("mapstate.data" in r or r.get("fitmap.data"), f"tour step {k + 1} sets no map position")
-        if k == 2:
+        if N == 8 and k == 2:
             expect(r.get("player.disabled") is False and r.get("play.children") == "⏸ Pause", "tour step 3 should play the year")
-        if k == 4:
+        if N == 8 and k == 4:
             sg = r.get("seg.data") or {}
             expect(sg.get("start") and sg.get("ctx"), "tour step 5 should isolate a drop (with its window)")
             w4 = r["window.data"]
             expect(sg.get("ctx", "").startswith(f"{w4['start']}|{w4['end']}|"), f"tour step 5 drop picked under another window: {sg.get('ctx')}")
             kept = call("seg.data", {**S, "window.data": w4, "seg.data": sg}, ("hours.value",), "tour drop survives its filter reset")
             expect(kept.get("seg.data", "x") == "x", "tour step 5: the filter reset wipes the isolated drop")
-    nxt = call("tour.data", {**S, "tour-next.n_clicks": 1, "tour.data": 7}, ("tour-next.n_clicks",), "tour end").get("tour.data", "x")
+    nxt = call("tour.data", {**S, "tour-next.n_clicks": 1, "tour.data": N - 1}, ("tour-next.n_clicks",), "tour end").get("tour.data", "x")
     expect(nxt is None, "tour should close after the last step")
-    expect(seen[6] == "evidence", f"tour step 7 should show the Evidence view: {seen}")
-    return "8 steps · every output set at every step (back = forward) · filters reset · step 3 plays the year · step 5 drop kept · views " + " → ".join(seen)
+    expect(N != 8 or seen[6] == "evidence", f"tour step 7 should show the Evidence view: {seen}")
+    expect(seen[-1] == "forecast", f"the last tour step should end on the forecast decision: {seen}")
+    return f"{N} steps · every output set at every step (back = forward) · filters reset · views " + " → ".join(seen)
 
 
 def _ribbon():
@@ -894,7 +899,7 @@ check("compare: one-click suggestions", _cmp_suggest)
 
 def _drill_decision():
     import datetime as _dt
-    tour = call("window.data", {**S, "tour.data": 7, "mapstate.data": S["mapstate.data"]}, ("tour.data",), "tour step 8", hint="tour")
+    tour = call("window.data", {**S, "tour.data": 3, "mapstate.data": S["mapstate.data"]}, ("tour.data",), "tour last step", hint="tour")
     t7 = texts(tour.get("tour-text.children"))
     sel = tour.get("selected.data") or {}
     expect(tour.get("view.value") == "forecast" and sel.get("res") == 7, f"tour step 8 should open an r7 cell on the forecast map: {sel}")
@@ -1006,17 +1011,13 @@ def _live_review():
                                             "selected.data": {"cell": "873823041ffffff", "res": 7}}, ("selected.data",), "inspector, no-data week"))
     expect("no logging data" in ins and "Forecast in context" in ins, f"no-data inspector: {ins[:160]}")
     # 4. the isolated drop and the decision, spelled out on the map
-    t5 = call("window.data", {**S, "tour.data": 4, "mapstate.data": S["mapstate.data"]}, ("tour.data",), "tour drop step", hint="tour")
-    m5 = call("map.figure", {**S, "window.data": t5["window.data"], "view.value": "bivariate", "selected.data": t5["selected.data"],
-                             "seg.data": t5["seg.data"], "mapstate.data": t5["mapstate.data"]}, ("seg.data",), "isolated drop callout")
-    ann = json.dumps(m5["map.figure"]["layout"].get("annotations", []))
-    expect("One event, start to finish" in ann, "no on-map callout for the isolated drop")
+    # business edition: a 4-step story without the drop step; the drop callout is asserted on main
     m8 = call("map.figure", {**S, "view.value": "forecast", "selected.data": {"cell": "873823041ffffff", "res": 7},
                              "mapstate.data": {"zoom": 9.3, "center": {"lat": 35.62, "lon": -0.69}}}, ("view.value",), "decision callout")
     ann8 = json.dumps(m8["map.figure"]["layout"].get("annotations", []))
     expect("WATCH" in ann8 or "FIELD CHECK" in ann8, "no on-map decision for a selected flagged cell")
     return (f"no screen-dependent callback trap · Reset restores view, hex size, tab, filters, tour · 1 h vs previous hour: "
-            f"{ya:,.0f} vs {yb:,.0f} drops/day (not the full day) · no-data inspector honest · drop + decision callouts on the map")
+            f"{ya:,.0f} vs {yb:,.0f} drops/day (not the full day) · no-data inspector honest · decision callout on the map")
 
 
 check("live review fixes (Reset, day types, hourly rhythm, inspector, callouts)", _live_review)
@@ -1121,7 +1122,9 @@ check("early-warning list split by each cell's own record", _split)
 def _calib_csv():
     ai = texts(call("ai-body.children", {**S, "tabs.value": "ai"}, ("tabs.value",), "ai tab calibration"))
     expect("How honest is the 80 % interval" in ai and "close to chance" in ai and "flagged cells are different" in ai, "AI tab: calibration by size and per cell missing")
-    r = call("rise-csv.data", {**S, "rise-dl.n_clicks": 1}, ("rise-dl.n_clicks",), "action list csv")
+    r = call("rise-csv.data", {**S, "rise-dl.n_clicks": 1}, ("rise-dl.n_clicks",), "action list csv", hint="rise-dl")
+    rx = call("rise-csv.data", {**S, "ex-dl.n_clicks": 1}, ("ex-dl.n_clicks",), "executive list csv", hint="ex-dl")
+    expect((rx.get("rise-csv.data") or {}).get("filename", "").endswith(".csv"), "the executive view's download should give the same list")
     d = r.get("rise-csv.data") or {}
     body = d.get("content", "")
     lines = [x for x in body.splitlines() if x and not x.startswith("#")]
