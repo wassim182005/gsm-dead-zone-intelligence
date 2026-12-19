@@ -19,6 +19,7 @@
     var on = document.body.classList.toggle("exec");
     var b = document.getElementById("explore");
     if (b) b.textContent = on ? "⇄ Explore the full data" : "⇄ Back to the executive view";
+    if (window.dash_clientside && window.dash_clientside.set_props) window.dash_clientside.set_props("xmode", {data: on});
     window.dispatchEvent(new Event("resize"));
   }
   document.body ? document.body.classList.add("exec") : document.addEventListener("DOMContentLoaded", function () { document.body.classList.add("exec"); });
@@ -27,6 +28,8 @@
     if (b) { togglePresent(); e.preventDefault(); }
     var x = e.target && e.target.closest && e.target.closest("#explore");
     if (x) { toggleExec(); e.preventDefault(); }
+    var bk = e.target && e.target.closest && e.target.closest(".ex-back");
+    if (bk) { click("clear"); e.preventDefault(); }
   });
   function tourOpen() {
     var box = document.getElementById("tour-box");

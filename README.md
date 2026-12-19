@@ -1,6 +1,6 @@
 # GSM Dead-Zone Intelligence — HAICK 2026, Spatio-Temporal GSM Visualization
 
-> **Business edition (branch `secondary`).** The same data, numbers and models as `main`, presented for executives. It opens on an **executive view** that answers three questions on one screen - *where are the biggest problems, how serious are they, what should we do next* - beside a dominant map, with a **4-step story** (T). **⇄ Explore the full data** (or E) opens the complete analytical dashboard. The analytical edition is on `main`.
+> **Business edition (branch `secondary`).** The same data, numbers and models as `main`, presented for executives. It opens on an **executive view** that answers three questions on one screen - *where are the biggest problems, how serious are they, what should we do next* - beside a dominant map, with a **4-step story** (T). Scrolling down tells the time story in plain words: 13 months day by day, an hour-by-hour zoom down to single events, the daily rhythm (selected period vs the 13-month average, peak hour marked) and a calendar of every hour, each with a one-line, data-driven reading; the selected dates stay visible in the header, the panel, the timeline and the calendar. **⇄ Explore the full data** (or E) opens the complete analytical dashboard. The analytical edition is on `main`.
 
 An interactive dashboard that turns one year of fleet telemetry (16.1 M "Signal GSM < 30 %" events,
 Mar 2023 – Mar 2024) into an honest picture of **where, when and how badly** the GSM signal fails,

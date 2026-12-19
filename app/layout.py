@@ -29,7 +29,7 @@ WINDOW_PRESETS = [
     {"label": "One working week (11-18 Feb 2024)", "value": "week"},
     {"label": "One day (Wed 14 Feb 2024)", "value": "day"},
     {"label": "One hour (14 Feb 2024 08:00)", "value": "hour"},
-    {"label": "Custom window (brushed, stepped or investigated)", "value": "custom", "disabled": True},
+    {"label": "Custom period (picked on the timeline)", "value": "custom", "disabled": True},
 ]
 
 COMPARE_PRESETS = [
@@ -50,12 +50,40 @@ def kpi(id_: str, label: str) -> html.Div:
 GRAPH_CFG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d", "toImage"]}
 
 
+def _time_insights(store) -> dict:
+    """One data-driven sentence per time chart of the executive view (whole history, usable days only)."""
+    import polars as pl
+    d = store.days
+    u = d.filter(pl.col("logging").is_in(["ok", "partial"]))
+    m = {r["day_type"]: r["n"] for r in u.group_by("day_type").agg(pl.col("n").mean()).iter_rows(named=True)}
+    b = u.sort("n", descending=True).row(0, named=True)
+    gaps = d.height - u.height
+    h = store.hours.filter(pl.col("day").is_in(u["day"].implode())).group_by("hr").agg(pl.col("started").sum()).sort("hr")
+    tot = max(int(h["started"].sum()), 1)
+    peak = int(h.sort("started", descending=True)["hr"][0])
+    work = h.filter(pl.col("hr").is_between(7, 18))["started"].sum() / tot
+    night = h.filter(pl.col("hr").is_between(0, 5))["started"].sum() / tot
+    return {
+        "history": (f"A working day averages {m.get('workday', 0):,.0f} weak-signal events, a Friday-Saturday {m.get('weekend', 0):,.0f} "
+                    f"and a public holiday {m.get('holiday_like', 0):,.0f}: the problems follow the fleet's activity. Busiest day: "
+                    f"{b['day']:%a %d %b %Y} ({b['n']:,}). Hatched = {gaps} days without data, never 'no problem'."),
+        "zoom": ("Pick a day on the strip under the map or in the calendar to see it hour by hour; at 12 hours or less, every single "
+                 "event appears as its own bar, from the moment the signal is lost to the moment it comes back."),
+        "rhythm": (f"{work * 100:.0f} % of events happen between 07:00 and 19:00, when vehicles are on the road; the peak is at "
+                   f"{peak:02d}:00 and nights are almost empty ({night * 100:.1f} %). Pick a day or a period: it is drawn in blue against the 13-month average in orange."),
+        "calendar": ("One column per day, one row per hour: the dark band is the working day, the pale stripes are Fridays and "
+                     "Saturdays, the grey blocks are days without data. Click any day to open it everywhere."),
+    }
+
+
 def build(store) -> html.Div:
+    INS = _time_insights(store)
     total = int(store.days["n"].sum() or 0)
     page = html.Div(id="page", className="page", children=[
         dcc.Store(id="window", data={"start": store.t0.isoformat(), "end": store.t1.isoformat()}),
         dcc.Store(id="mapstate", data={"zoom": 4.6, "center": {"lat": 31.0, "lon": 2.6}}),
         dcc.Store(id="selected", data=None),
+        dcc.Store(id="xmode", data=True),              # the executive view is on (keys.js keeps it in step with the body class)
         dcc.Store(id="seg", data=None),                 # one isolated drop (start -> end) of the selected cell
         dcc.Store(id="finding", data=None),             # the discovery being investigated
         dcc.Store(id="bivsel", data=None),              # bivariate class isolated from the legend (0-8)
@@ -160,6 +188,8 @@ def build(store) -> html.Div:
                     html.Div(id="map-caption", className="caption"),
                 ]),
                 html.Div(className="card hist-card", id="hist", children=[
+                    html.Div(className="exec-title", children="When does the signal fail? 13 months, day by day"),
+                    html.P(INS["history"], className="exec-insight"),
                     html.Div(className="row-head", children=[
                         html.H3("History · brush to set the window (every view follows)"),
                         dcc.RadioItems(id="ov-metric", value="n", inline=True, className="seg",
@@ -190,6 +220,8 @@ def build(store) -> html.Div:
         ]),
         html.Div(className="row2", children=[
             html.Div(className="card", children=[
+                html.Div(className="exec-title", children="Zoom in: hour by hour, down to each event"),
+                html.P(INS["zoom"], className="exec-insight"),
                 html.Div(className="row-head", children=[
                     html.H3("Zoom · hours to single drops (split at hour & midnight)"),
                     dcc.RadioItems(id="zoom-metric", value="outage", inline=True, className="seg",
@@ -198,6 +230,8 @@ def build(store) -> html.Div:
                 dcc.Loading(type="dot", delay_show=400, children=dcc.Graph(id="zoom", config=GRAPH_CFG)),
             ]),
             html.Div(className="card", children=[
+                html.Div(className="exec-title", children="What time of day?"),
+                html.P(INS["rhythm"], className="exec-insight"),
                 html.Div(className="row-head", children=[
                     html.H3("Daily rhythm"),
                     dcc.RadioItems(id="rhythm-mode", value="window", inline=True, className="seg",
@@ -207,7 +241,9 @@ def build(store) -> html.Div:
                 dcc.Graph(id="profile-hour", config=GRAPH_CFG),
             ]),
         ]),
-        html.Div(className="card", children=[
+        html.Div(className="card cal-card", children=[
+            html.Div(className="exec-title", children="Every hour of the year at a glance"),
+            html.P(INS["calendar"], className="exec-insight"),
             html.Div(className="row-head", children=[
                 html.H3("Calendar: every hour of the 13-month log (click a day to open it)"),
                 dcc.RadioItems(id="cal-metric", value="outage", inline=True, className="seg",

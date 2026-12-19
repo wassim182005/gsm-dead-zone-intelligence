@@ -329,9 +329,9 @@ body:not(.exec) .exec-tagline, body:not(.exec) .exec-story { display:none; }
 .exec-story:hover { background:#1f5fa8; border-color:#1f5fa8; color:#fff; }
 .exec-explore { background:transparent; color:#e8eef5; border-color:#56606b; padding:8px 12px; font-size:13px; }
 .exec-explore:hover { background:#2a2f36; color:#fff; border-color:#8cc0ff; }
-body.exec .top .kpis, body.exec .top .window-label, body.exec .bias-strip, body.exec .controls,
+body.exec .top .kpis, body.exec .bias-strip,
 body.exec .map-toolbar .view-dd, body.exec .map-toolbar .mapopt, body.exec .tabs .tab-container,
-body.exec .hist-card, body.exec .row2, body.exec .row2 ~ .card, body.exec .exec-panel ~ * { display:none !important; }
+body.exec .exec-panel ~ * { display:none !important; }
 body.exec .top { padding:12px 18px; }
 body.exec .brand-t { font-size:21px; }
 body.exec .brand-mark { width:36px; height:32px; }
@@ -378,3 +378,31 @@ body.exec .lg-title { font-size:14px; }
 .ex-num { font-size:20px; }
 body.exec .tabbody { max-height:none; overflow:visible; }
 body.exec .side { overflow:auto; }
+/* ============ executive view v3: the time story is back, scrolling below the map ============ */
+.exec-title, .exec-insight { display:none; }
+body.exec .hist-card, body.exec .cal-card { display:block !important; }
+body.exec .row2 { display:grid !important; }
+body.exec .exec-title { display:block; font-size:17px; font-weight:750; color:var(--ink); letter-spacing:-.1px; margin:2px 0 2px; }
+body.exec .exec-insight { display:block; font-size:13.5px; color:#3b434c; line-height:1.45; margin:0 0 6px; max-width:980px; }
+body.exec .hist-card .row-head h3, body.exec .row2 .row-head h3, body.exec .cal-card .row-head h3,
+body.exec #ov-metric, body.exec #zoom-metric, body.exec #cal-metric, body.exec #rhythm-mode { display:none !important; }
+body.exec .hist-card, body.exec .row2 > .card, body.exec .cal-card { padding:14px 16px 8px; margin-top:12px; }
+body.exec .row2 { gap:12px; }
+/* time navigation and the selected dates, always visible */
+body.exec .controls { display:flex !important; padding:6px 12px; }
+body.exec .controls .ctl:has(.flt), body.exec .controls .tour-btn { display:none !important; }
+body.exec .top .window-label { display:block !important; }
+body.exec .top .wl-v { font-size:14px; }
+body.exec .map-graph { height:calc(100vh - 252px); min-height:400px; }
+body.exec .tour[style*="flex"] ~ .main .map-graph { height:calc(100vh - 340px); }
+@media (max-width: 1450px) { body.exec .exec-tagline { display:none; } }
+/* the selected period in the three-questions panel */
+.ex-period { background:#eef5fd; border:1px solid #cfe1f7; border-radius:8px; padding:7px 10px; font-size:13.5px; color:var(--ink); }
+.ex-pk { display:block; font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:#2a73c6; }
+.ex-pd { color:#5a6470; font-size:12.5px; }
+/* the chart's own technical chrome gives way to the plain titles above it */
+body.exec #overview .rangeselector, body.exec #calendar .gtitle { display:none; }
+.ex-back { display:none; }
+body.exec .ex-back { display:inline-block; margin:0 0 8px; }
+body.exec .ins-head .ins-id { display:none; }
+body.exec .ins-head .ins-sub { font-size:16px; font-weight:700; color:var(--ink); }

@@ -491,8 +491,8 @@ def clear_seg(wd, hours, daytypes, mob, seg):
               Input("window", "data"), Input("hours", "value"), Input("daytypes", "value"), Input("mob", "value"),
               Input("view", "value"), Input("resmode", "value"), Input("basemap", "value"), Input("mapstate", "data"),
               Input("selected", "data"), Input("bpreset", "value"), Input("seg", "data"), Input("player", "disabled"),
-              Input("bivsel", "data"), State("drawn", "data"))
-def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset, seg, paused, bivsel, drawn):
+              Input("bivsel", "data"), Input("xmode", "data"), State("drawn", "data"))
+def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset, seg, paused, bivsel, xmode, drawn):
     w = window_of(wd, hours, daytypes, mob)
     zoom, center = ms.get("zoom", DEFAULT_ZOOM), ms.get("center", DEFAULT_CENTER)
     res = res_for_zoom(zoom) if resmode == "auto" else int(resmode)
@@ -584,7 +584,7 @@ def draw_map(wd, hours, daytypes, mob, view, resmode, basemap, ms, sel, bpreset,
         sel_cell = h3.str_to_int(sel["cell"])
         if view not in ("change", "trajectory", "forecast", "backtest"):   # segments belong to the window's own views, not the model maps
             segs = STORE.cell_events(sel_cell, sel["res"], w, limit=800)
-            jumps = STORE.cell_jumps(sel_cell, sel["res"], w) if w.mob == "all" else None
+            jumps = STORE.cell_jumps(sel_cell, sel["res"], w) if w.mob == "all" and not xmode else None
     # while playing, colour classes come from the whole history (same filters) so successive weeks are comparable
     fixed = not paused and view in ("bivariate", "frequency", "duration")
     ref = full
@@ -1210,26 +1210,73 @@ def profile_hour(wd, daytypes, mob, mode):
     b = STORE.hour_profile(Window(STORE.t0, STORE.t1, (0, 24), w.day_types, w.mob))
     same = w.start <= STORE.t0 and w.end >= STORE.t1
     what = {"all": "drops", "stationary": "stationary drops", "mobile": "moving drops"}[w.mob]
-    return F.profile_figure(a, None if same else b, "Window" if not same else "Whole history", "Whole history", "hr", "per_day",
-                            f"{what} started per usable day", "line")
+    fig = F.profile_figure(a, None if same else b, "Selected period" if not same else "13-month average", "13-month average", "hr",
+                           "per_day", f"{what} per day (days with data)", "line")
+    # the story of the day on the chart itself: the working-day band and the peak hour of the selected period
+    fig.add_vrect(x0=6.5, x1=18.5, fillcolor=P.BLUE, opacity=0.06, line_width=0, layer="below",
+                  annotation_text="working day 07:00-19:00", annotation_position="bottom right",
+                  annotation_font=dict(size=10, color=P.INK_2))
+    if a.height and float(a["per_day"].max() or 0) > 0:
+        pk = a.sort("per_day", descending=True).row(0, named=True)
+        txt = f"peak {int(pk['hr']):02d}:00"
+        if not same and b.height and float(b["per_day"].sum() or 0) > 0:
+            r = float(a["per_day"].sum()) / float(b["per_day"].sum()) - 1
+            txt += f"<br>whole day {r * 100:+.0f} % vs average"
+        fig.add_annotation(x=pk["hr"], y=pk["per_day"], text=txt, showarrow=True, arrowhead=0, ax=30, ay=-12, xanchor="left", align="left",
+                           font=dict(size=11, color=P.INK), bgcolor="rgba(255,255,255,0.85)")
+    fig.update_xaxes(tickvals=[0, 3, 6, 9, 12, 15, 18, 21], ticktext=["00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00"])
+    fig.update_layout(legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="right", x=1, font=dict(size=11)))
+    return fig
 
 
 @app.callback(Output("calendar", "figure"), Input("cal-metric", "value"), Input("window", "data"), Input("hours", "value"),
               Input("daytypes", "value"))
 def calendar(metric, wd, hours, daytypes):
     s, e = parse_ts(wd["start"]), parse_ts(wd["end"])
-    shape = [dict(type="rect", xref="x", yref="paper", x0=s - timedelta(hours=12), x1=e - timedelta(hours=12), y0=0, y1=1,
-                  line=dict(color=P.ORANGE, width=1.5), fillcolor="rgba(0,0,0,0)")] if (s, e) != (STORE.t0, STORE.t1) else []
+    shape, anns = _cal_marks(s, e)
     if set(ctx.triggered_prop_ids) == {"window.data"}:     # only the window moved (Reset / tour change several inputs)
         p = Patch()
         p["layout"]["shapes"] = shape
+        p["layout"]["annotations"] = anns
         return p
     dts = set(daytypes or DAY_TYPES)
     fade = set(STORE.days.filter(~pl.col("day_type").is_in(list(dts)) & (pl.col("day_type") != "no_data"))["day"].to_list()) \
         if dts != set(DAY_TYPES) else None
     fig = F.calendar_figure(STORE.hours, metric, tuple(hours or (0, 24)), fade)
-    fig.update_layout(shapes=shape)
+    fig.update_layout(shapes=shape, annotations=anns)
     return fig
+
+
+_GAP = []
+
+
+def _cal_marks(s: datetime, e: datetime) -> tuple[list, list]:
+    """Calendar marks: the longest run of days without data, named in its grey block, and the selected window framed in
+    orange (thicker for a day or a week, which would be a hairline on 13 months) with its dates written above it."""
+    if not _GAP:
+        d = STORE.days.sort("day").with_columns((pl.col("day_type") == "no_data").alias("nd"))
+        best, cur = (0, None, None), None
+        for day, nd in zip(d["day"].to_list(), d["nd"].to_list()):
+            cur = (cur[0] + 1, cur[1], day) if nd and cur else ((1, day, day) if nd else None)
+            if cur and cur[0] > best[0]:
+                best = cur
+        _GAP.append(best)
+    n, g0, g1 = _GAP[0]
+    anns = []
+    if n >= 7:
+        mid = datetime.combine(g0, time()) + (datetime.combine(g1, time()) - datetime.combine(g0, time())) / 2
+        anns.append(dict(x=mid, y=12, xref="x", yref="y", text=f"no data<br>{n} days<br>(logging outage)", showarrow=False,
+                         font=dict(size=11, color=P.INK_2), align="center"))
+    if (s, e) == (STORE.t0, STORE.t1):
+        return [], anns
+    short = e - s <= timedelta(days=7)
+    last = e - timedelta(microseconds=1)
+    label = f"{s:%a %d %b %Y}" if last.date() == s.date() else f"{s:%d %b %Y} - {last:%d %b %Y}"
+    shape = [dict(type="rect", xref="x", yref="paper", x0=s - timedelta(hours=12), x1=e - timedelta(hours=12), y0=0, y1=1,
+                  line=dict(color=P.ORANGE, width=3 if short else 1.5), fillcolor="rgba(0,0,0,0)")]
+    anns.append(dict(x=s + (e - s) / 2 - timedelta(hours=12), y=1, xref="x", yref="paper", yanchor="top", text=label, showarrow=False,
+                     font=dict(size=11, color=P.INK), bgcolor="rgba(255,255,255,0.9)", bordercolor=P.ORANGE, borderwidth=1, borderpad=2))
+    return shape, anns
 
 
 # ============================================================================ compare

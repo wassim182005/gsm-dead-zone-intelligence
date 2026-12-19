@@ -350,6 +350,11 @@ def ribbon_figure(days: pl.DataFrame, start: datetime, end: datetime) -> go.Figu
                                          pattern=dict(shape="/", fgcolor=P.NODATA, bgcolor="rgba(0,0,0,0)", size=5, solidity=0.4)),
                              customdata=nd["logging"], hovertemplate="%{x|%a %d %b %Y}: <b>NO DATA</b> (%{customdata}), not zero drops<extra></extra>"))
     fig.add_vrect(x0=start, x1=end, fillcolor=P.BLUE, opacity=0.13, line=dict(width=1.5, color=P.BLUE), layer="below")
+    if end - start <= timedelta(days=7):         # a day or a week is a hairline on 13 months: mark it so it is seen
+        mid = start + (end - start) / 2
+        fig.add_shape(type="line", x0=mid, x1=mid, y0=0, y1=1, yref="paper", line=dict(color=P.BLUE, width=3))
+        fig.add_trace(go.Scatter(x=[mid], y=[ymax * 1.02], mode="markers", hoverinfo="skip", showlegend=False,
+                                 marker=dict(symbol="triangle-down", size=9, color=P.BLUE, line=dict(width=1, color="white"))))
     fig.update_layout(height=46, margin=dict(l=4, r=4, t=2, b=14), barmode="overlay", bargap=0.08, showlegend=False,
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", dragmode="select", selectdirection="h",
                       hoverlabel=dict(font=dict(family=P.FONT, size=12)), font=dict(family=P.FONT, size=9, color=P.INK_2))
@@ -461,7 +466,8 @@ def calendar_figure(hours: pl.DataFrame, metric: str, hrs: tuple = (0, 24), fade
                                           + ("; veiled = outside the hour / day-type filters" if out.any() else "") + ")",
                                      font=dict(size=13), x=0.01, y=0.97))
     fig.update_layout(margin=dict(l=52, r=12, t=34, b=28), uirevision="calendar")
-    fig.update_yaxes(title=dict(text="hour", font=dict(size=11, color=P.INK_2)), tickvals=[0, 6, 12, 18, 23], gridcolor="rgba(0,0,0,0)")
+    fig.update_yaxes(title=dict(text="hour of day", font=dict(size=11, color=P.INK_2)), tickvals=[0, 6, 12, 18, 23],
+                     ticktext=["00:00", "06:00", "12:00", "18:00", "23:00"], gridcolor="rgba(0,0,0,0)")
     return fig
 
 
