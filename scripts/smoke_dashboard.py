@@ -1074,6 +1074,32 @@ def _codex_round3():
 check("browser review round 3 (hour-filter gaps, stale charts, filtered investigations)", _codex_round3)
 
 
+def _bdata(y):
+    if isinstance(y, dict) and "bdata" in y:
+        import base64, struct
+        code = {"f8": "d", "f4": "f", "i4": "i", "i2": "h", "i1": "b", "u1": "B", "u2": "H", "u4": "I", "i8": "q"}[y["dtype"]]
+        raw = base64.b64decode(y["bdata"])
+        return list(struct.unpack("<%d%s" % (len(raw) // struct.calcsize(code), code), raw))
+    return [v for v in (y or []) if isinstance(v, (int, float))]
+
+
+def _kpi_zoom_agree():
+    # Holiday-like days, 08:00-09:00: the KPI and the zoom chart's total must agree (an outage day's logged hour is no data)
+    st = {**S, "window.data": FULL, "daytypes.value": ["holiday_like"], "hours.value": [8, 9], "zoom-metric.value": "started"}
+    k = call("k-n.children", st, ("hours.value",), "KPI holiday-like 08-09")["k-n.children"]
+    z = call("zoom.figure", st, ("hours.value",), "zoom holiday-like 08-09")["zoom.figure"]
+    ok = [t for t in z["data"] if "No data" not in (t.get("name") or "")]
+    tot = sum(sum(v for v in _bdata(t.get("y")) if v == v) for t in ok)
+    kv = float(str(k).replace(",", "").replace(" k", "e3").replace(" M", "e6"))
+    expect(abs(kv - tot) <= max(1.0, 0.002 * tot), f"KPI {k} vs zoom total {tot:,.0f}")
+    cl = call("window.data", {**S, "tour.data": None, "mapstate.data": S["mapstate.data"]}, ("tour.data",), "tour closed", hint="tour")
+    expect(cl.get("player.disabled") is True and cl.get("play.children") == "▶ Play", f"closing the tour should stop playback: {cl.get('player.disabled')}")
+    return f"holiday-like 08-09 h: KPI {k} = zoom total {tot:,.0f} (outage-day hours left out of both) · closing the tour stops playback"
+
+
+check("KPI and zoom totals agree under filters", _kpi_zoom_agree)
+
+
 def _split():
     import re as _re
     r = call("map.figure", {**S, "view.value": "forecast", "mapstate.data": {"zoom": 6.1, "center": {"lat": 35.3, "lon": 3.0}}},

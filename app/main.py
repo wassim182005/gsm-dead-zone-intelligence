@@ -366,7 +366,7 @@ def kpis(_drawn, wd, hours, daytypes, mob):
         fmt_n(k["n"]), per_v, f"{k['degraded_h']:,.0f} h", f"{k['mean_dur_s'] / 60:.1f} min",
         f"{k['sh_mob'] * 100:.0f}% / {k['sh_stat'] * 100:.0f}%", cov_txt, f"{k['n_jump']:,}",
         n_sub, per_sub, deg_sub, "full duration, drops started in window",
-        "rest: position missing or untrusted", cov_sub, "> 200 km/h: counted, never on a hexagon", per_lab, "Degraded time",
+        "rest: position missing or untrusted", cov_sub, "> 200 km/h over > 1 km: counted, never on a hexagon", per_lab, "Degraded time",
     )
 
 
@@ -930,8 +930,8 @@ def tour_apply(step, ms, fit):
     """Each step sets the whole state of the dashboard (window, view, map, selection, tab, legend, and every filter)
     and explains it: a tour started with hour / day-type / drop-type filters on must not narrate unfiltered numbers."""
     keep = no_update
-    if step is None:
-        return (keep,) * 10 + ([], {"display": "none"}, keep) + (keep,) * 4 + (keep,)
+    if step is None:                                 # closing the tour also stops the year-in-motion playback
+        return (keep,) * 9 + (True,) + ([], {"display": "none"}, keep) + (keep,) * 4 + ("▶ Play",)
     neutral = ([0, 24], list(DAY_TYPES), "all", "auto")
     fly = (ms or {}).get("fly", 0) + 1
     title, text = TOUR[step]
@@ -989,7 +989,9 @@ def tour_apply(step, ms, fit):
             if d["act"]:
                 text += d["act"][0].replace("Suggested action: ", "So: ").rstrip(".") + "."
 
-    box = [html.Div(f"Guided tour · {step + 1} / {len(TOUR)}", className="tour-k"), html.Div(title, className="tour-t"), html.P(text)]
+    lead, sep, rest = text.partition(". ")          # the first sentence is the message: bold, so it reads from the back of a room
+    para = [html.B(lead + "."), " " + rest] if sep else [text]
+    box = [html.Div(f"Guided tour · {step + 1} / {len(TOUR)}", className="tour-k"), html.Div(title, className="tour-t"), html.P(para)]
     return tuple(out) + (box, {"display": "flex"}, refit) + neutral + (play,)
 
 

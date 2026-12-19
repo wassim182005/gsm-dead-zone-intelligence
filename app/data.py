@@ -294,6 +294,12 @@ class Store:
         """Hourly national (or r4-region) series of the window, honouring the hour-of-day and day-type filters (rows outside
         them are left out; no-data days are kept so they stay hatched). The hourly tables carry no drop-type split."""
         base = self.hours.filter(pl.col("hour").is_between(w.start, w.end, closed="left"))
+        # an hour of an outage day can be logged (9 Dec 2023 05-08 h, 17 Dec after 10 h): every total of the dashboard
+        # leaves those days out, so here too they are 'no data' (hatched), never counted
+        bad_days = self.days.filter(~pl.col("logging").is_in(["ok", "partial"]))["day"].implode()
+        base = base.with_columns(
+            pl.when(pl.col("day").is_in(bad_days)).then(pl.lit("outage")).otherwise(pl.col("logging")).alias("logging"),
+            *[pl.when(pl.col("day").is_in(bad_days)).then(0).otherwise(pl.col(c)).alias(c) for c in ("started", "active", "outage_s")])
         if w.hours != (0, 24):
             base = base.filter(pl.col("hr").is_between(w.hours[0], w.hours[1] - 1))
         if set(w.day_types) != set(DAY_TYPES):
@@ -303,8 +309,10 @@ class Store:
             return base
         reg = self.hour_r4.filter((pl.col("r4") == r4) & pl.col("hour").is_between(w.start, w.end, closed="left"))
         # same columns as the national series (incl. 'day': long windows aggregate the region daily too)
-        return base.select("hour", "day", "logging", "expected").join(reg.drop("r4"), on="hour", how="left", maintain_order="left").with_columns(
+        out = base.select("hour", "day", "logging", "expected").join(reg.drop("r4"), on="hour", how="left", maintain_order="left").with_columns(
             pl.col("started", "active", "outage_s").fill_null(0))
+        return out.with_columns(*[pl.when(pl.col("logging") == "outage").then(0).otherwise(pl.col(c)).alias(c)
+                                  for c in ("started", "active", "outage_s")])      # outage days: no data in the region too
 
     @lru_cache(maxsize=8)
     def month_rhythm(self, day_types: tuple) -> pl.DataFrame:

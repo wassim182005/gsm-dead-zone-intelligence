@@ -162,7 +162,7 @@ FLAG_TEXT = {
     "NO_START_GPS": "no start position: drawn at its end point",
     "NO_GPS": "no position at all",
     "OUT_OF_AREA": "position outside Algeria: discarded",
-    "GPS_JUMP": "GPS jump (> 200 km/h over > 1 km): position discarded, counted in no cell",
+    "GPS_JUMP": "GPS jump (> 200 km/h over > 1 km): counted in national totals, never placed on a hexagon, a zone or the moving/stationary split",
     "SPEED_SUSPECT": "suspicious speed (140-200 km/h over > 1 km): kept, flagged",
     "DUR_ZERO": "zero duration",
     "DUR_GT_6H": "very long drop (> 6 h)",
@@ -1132,7 +1132,8 @@ def _build_dq(store: Store) -> html.Div:
             f"{clean['duplicates_removed']:,} exact duplicate rows removed; nothing else is dropped, only flagged.",
             f"{f['NO_START_GPS']:,} drops ({f['NO_START_GPS']/clean['rows_out']*100:.0f}%) have no start position: placed at their end point (flagged); "
             f"{f['NO_GPS']:,} have no position at all (time views only).",
-            f"{f['GPS_JUMP']:,} GPS jumps (> 200 km/h over > 1 km) and {f['OUT_OF_AREA']:,} out-of-area points excluded from the map; "
+            f"{f['GPS_JUMP']:,} GPS jumps (> 200 km/h over > 1 km) and {f['OUT_OF_AREA']:,} out-of-area points: counted in national totals, "
+            "never placed on a hexagon (jumps are drawn in red beside a selected cell, and scored by the anomaly map at their end fix); "
             f"{f['DUR_GT_24H']:,} sessions > 24 h excluded from duration statistics.",
             f"{f['FIXED_POINT']:,} drops sit on exact coordinates repeated on >= 30 days (depots / parking / frozen GPS).",
         ]

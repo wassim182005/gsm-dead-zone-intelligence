@@ -161,7 +161,7 @@ python -m pytest -q
 ```
 
 **Before a demo**, with the dashboard running, drive every callback once (all time windows, map views,
-zoom levels, compare periods, selection, discoveries, tour and tabs; 62 checks in about a minute):
+zoom levels, compare periods, selection, discoveries, tour and tabs; 63 checks in about a minute):
 
 ```bash
 python scripts/smoke_dashboard.py

@@ -277,3 +277,13 @@ body.present .tour[style*="flex"] ~ .main .map-graph { height:calc(100vh - 410px
 .map-toolbar .basemap { white-space:nowrap; }
 body.present .map-toolbar .basemap { display:none; }             /* projector: no basemap switch, room for the larger type */
 body.present .top .kpi-sub { font-size:10.5px; color:#e4e9ee; }  /* keep the caveats whole, just brighter */
+/* tour: the lead sentence carries the message */
+.tour-body p b { color:#ffffff; font-weight:650; }
+.tour-body p { color:#c9d1da; }
+/* presentation mode on a laptop-size projector: big values, no cut-off small print in the header */
+@media (max-width: 1400px) {
+  body.present .top .kpi-sub { display:none; }
+  body.present .top .kpi-value { font-size:17px; white-space:nowrap; }
+  body.present .top .kpi { padding:4px 7px; }
+  body.present .top .kpi-label { font-size:10px; line-height:1.15; }
+}

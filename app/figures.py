@@ -241,10 +241,10 @@ def _add_segments(fig: go.Figure, segs: pl.DataFrame, jumps: pl.DataFrame | None
     if jumps is not None and jumps.height:
         lon, lat = _lines(jumps)
         fig.add_trace(go.Scattermap(lon=lon, lat=lat, mode="lines", line=dict(width=1.6, color=P.RED), opacity=dim,
-                                    name=f"GPS jump: position not used ({jumps.height})", legendgroup="jump", hoverinfo="skip"))
+                                    name=f"GPS jump: never on a hexagon ({jumps.height})", legendgroup="jump", hoverinfo="skip"))
         fig.add_trace(go.Scattermap(lon=jumps["slon"].to_list(), lat=jumps["slat"].to_list(), mode="markers", opacity=dim,
                                     marker=dict(size=7, color=P.RED), legendgroup="jump", showlegend=False,
-                                    customdata=seg_records(jumps, "<br><b>GPS jump</b>: impossible speed; position not used (no hexagon), the drop still counts in national totals"),
+                                    customdata=seg_records(jumps, "<br><b>GPS jump</b> (> 200 km/h over > 1 km): never placed on a hexagon; the drop still counts in national totals"),
                                     hovertemplate=SEG_HOVER))
     if seg:
         same = abs((seg["slat"] or 0) - (seg["elat"] or 0)) < 1e-6 and abs((seg["slon"] or 0) - (seg["elon"] or 0)) < 1e-6

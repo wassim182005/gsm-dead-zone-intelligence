@@ -55,7 +55,7 @@ Every number here was produced by the code in this repository (`reports/*.json`,
 - the national forecast's holiday adjustment, plotted;
 - an 8-step guided tour that sets the whole state at each step, every filter included.
 
-All of it is regression-tested: 21 unit tests, and 62 end-to-end checks of the running app, plus a
+All of it is regression-tested: 21 unit tests, and 63 end-to-end checks of the running app, plus a
 headless-Chrome pass.
 
 **Contents:**
@@ -428,7 +428,7 @@ and numbers:
 | Place never observed | no hexagon (basemap only) |
 | Place observed but with < 5 events | flat light-grey hexagon |
 | Observed coverage | **Evidence** view: recovery zones (blue) are the only positive evidence of coverage, distinct from dead-zone cores (orange), edges (aqua) and crossed-only cells (grey) |
-| GPS drift / anomalies | the **Data quality** tab shows the logging status of every day, the daily share of drops without a start position, the fleet footprint (active r7 cells per day) and every flag count. The **AI** tab lists the strongest anomalous drops with a reason, and the *AI: anomaly score* map shows where they cluster. Anomalous positions are never mapped as dead zones. When a cell is selected, the **GPS jumps** that start or end in it (implied speed > 200 km/h over > 1 km; 38,962 in total) are drawn as **red start → end lines labelled "position not used"**. These drops still count in national totals, durations and timelines: the drop happened. Only their positions are ignored, so they get no hexagon, no zone, no model input and no moving/stationary class (mobility "unknown"). No single coordinate holds more than 0.1 % of the jumps, so they are scattered fix errors, not one bad default position. |
+| GPS drift / anomalies | the **Data quality** tab shows the logging status of every day, the daily share of drops without a start position, the fleet footprint (active r7 cells per day) and every flag count. The **AI** tab lists the strongest anomalous drops with a reason, and the *AI: anomaly score* map shows where they cluster. Anomalous positions are never mapped as dead zones. When a cell is selected, the **GPS jumps** that start or end in it (implied speed > 200 km/h over > 1 km; 38,962 in total) are drawn as **red start → end lines labelled "never on a hexagon"**. These drops still count in national totals, durations and timelines: the drop happened. Only their positions are ignored, so they get no hexagon, no zone, no forecast input (only the anomaly score uses them, at their end fix) and no moving/stationary class (mobility "unknown"). No single coordinate holds more than 0.1 % of the jumps, so they are scattered fix errors, not one bad default position. |
 | How much the conclusions depend on doubtful data | the *Quality* tab recomputes the whole-history drop-time ranking of the priority zones exactly from the events, once without drops whose position was inferred from their end point and once without any GPS- or session-flagged drop. Over the top 20 zones, Spearman ρ = **0.85** without inferred positions (8 of the top 10 stay in the top 10) and **0.998** without flagged drops (10 of 10). The ranking is robust, and its main sensitivity is the 21 % of drops without a start position. |
 | A measurement artefact in time | the Quality tab opens with the daily GPS-jump rate on a log scale. 97 % of the year's 38,962 jumps fall in 17–24 Dec 2023: from the collector's restart after its outage (logging back around 10:00 on 17 Dec) to 24 Dec. On those days 9 % of drops jump a median of 342 km; every other usable day has 8 per 100,000, and on 25 Dec the rate is back to normal. A jump is a position error, so these drops count in national totals but never reach a hexagon. The rest of that week looks normal (median displacement 0.35 km), so the week stays usable. One of the six opening headlines leads here. |
 | A whole window without data | when the chosen window has no usable logging day (for example a week of October 2023), the map shows a **NO DATA** overlay on the basemap instead of an empty map that could pass for good coverage. |
@@ -1049,8 +1049,12 @@ step.
   | 39 | an investigation opened with filters on showed tested whole-data numbers next to filtered map statistics | headlines and Investigate open with neutral filters; with filters re-applied, the case card says its numbers are as tested |
   | 40 | while playing, the header and the history ribbon ran ~1 s ahead of the map | they redraw when the map has been drawn, so badge, header and playhead change together |
   | 41 | "GPS jumps: counted, not mapped" while they are drawn in red beside a selected cell | "counted, never placed on a hexagon" everywhere |
+  | 42 | Holiday-like days, 08:00-09:00: KPI 3,104 drops but the zoom chart 3,889 - the logged hour of an outage day (9 Dec 2023) was counted by the chart only | in the zoom chart, every hour of an outage day is no data (hatched, never counted), nationally and per region; KPI = zoom asserted |
+  | 43 | closing the tour during its playback step left the year playing | closing the tour stops playback (asserted) |
+  | 44 | the GPS-jump rule and its consequences were phrased five different ways (one said "counted in no cell") | one wording: > 200 km/h over > 1 km, counted in national totals, never on a hexagon, a zone or the mobility split; drawn in red beside a selected cell; scored by the anomaly map at its end fix |
+  | 45 | presentation mode cut the header's small print mid-phrase on laptop-size projectors | at <= 1400 px presentation mode shows label and value only; the caveats stay in the info strip and the panels |
 
-  In all, 62 checks drive 270 callbacks of the running app over HTTP. A headless-Chrome pass
+  In all, 63 checks drive 273 callbacks of the running app over HTTP. A headless-Chrome pass
   clicks through the same flows. One bug was found only in the real browser and is now asserted:
   64-bit ids inside the investigated finding rounded by JavaScript.
 - **Randomised robustness test** (`scripts/fuzz_dashboard.py [n] [seed]`). It draws random
