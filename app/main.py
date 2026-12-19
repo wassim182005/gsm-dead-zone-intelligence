@@ -920,7 +920,7 @@ def time_readings(wd, hours, daytypes, mob):
         return INS0["history"], INS0["zoom"], INS0["rhythm"], INS0["calendar"]
     label = fmt_window(w) if not full else "the 13 months"
     hist = INS0["history"] + ("" if full else f" The period you picked, {label}, is lit on the trace at the top of the page.")
-    cal = INS0["calendar"] + ("" if full else f" {label} is framed in orange.")
+    cal = INS0["calendar"] + ("" if full else f" {label} is framed in white and ink.")
     a = STORE.hour_profile(wr)
     b = STORE.hour_profile(Window(STORE.t0, STORE.t1, (0, 24), wr.day_types, wr.mob))
     sa, sb = _hp_stats(a), _hp_stats(b)
@@ -974,7 +974,7 @@ def _when_text() -> str:
     pc = {r["day_type"]: r["e"] for r in u.group_by("day_type").agg(pl.col("events_per_active_cell").mean().alias("e")).iter_rows(named=True)}
     norm = pc.get("workday", 0) / max(pc.get("weekend", 1), 1e-9)
     return (f"A working day logs {ratio:.0f}× more events than a Friday or Saturday, and {work * 100:.0f} % happen between 07:00 "
-            f"and 19:00. Per area the fleet actually drove through, the gap is only {norm:.1f}×: the events follow the fleet. Hatched "
+            f"and 19:00. Per active area the gap is only {norm:.1f}×: the events follow the fleet. Hatched "
             "weeks are a logging outage, not a calm period.")
 
 
@@ -1358,9 +1358,11 @@ def _cal_marks(s: datetime, e: datetime) -> tuple[list, list]:
     last = e - timedelta(microseconds=1)
     label = f"{s:%a %d %b %Y}" if last.date() == s.date() else f"{s:%d %b %Y} - {last:%d %b %Y}"
     shape = [dict(type="rect", xref="x", yref="paper", x0=s - timedelta(hours=12), x1=e - timedelta(hours=12), y0=0, y1=1,
-                  line=dict(color=P.ORANGE, width=3 if short else 1.5), fillcolor="rgba(0,0,0,0)")]
+                  line=dict(color="#ffffff", width=5 if short else 3), fillcolor="rgba(0,0,0,0)"),
+             dict(type="rect", xref="x", yref="paper", x0=s - timedelta(hours=12), x1=e - timedelta(hours=12), y0=0, y1=1,
+                  line=dict(color=P.INK, width=2 if short else 1.2), fillcolor="rgba(0,0,0,0)")]
     anns.append(dict(x=s + (e - s) / 2 - timedelta(hours=12), y=1, xref="x", yref="paper", yanchor="top", text=label, showarrow=False,
-                     font=dict(size=11, color=P.INK), bgcolor="rgba(255,255,255,0.9)", bordercolor=P.ORANGE, borderwidth=1, borderpad=2))
+                     font=dict(size=11, color=P.INK), bgcolor="rgba(255,255,255,0.95)", bordercolor=P.INK, borderwidth=1, borderpad=2))
     return shape, anns
 
 

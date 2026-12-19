@@ -650,3 +650,5 @@ body.exec .bias-card { display:block; padding:22px 26px 10px; margin-top:16px; }
 .lift-fill.on { background:var(--night); }
 .lift-fill.off { background:#7d8f99; }
 .lift-v { font-family:var(--din); font-weight:600; color:var(--night); text-align:right; font-variant-numeric:tabular-nums; }
+/* the uncertainty encoding keeps its key in the executive legend: faded hexagons = few events, less certain */
+body.exec .legend .lg-unc { display:block; font-size:12px; color:var(--slate); margin-top:2px; }

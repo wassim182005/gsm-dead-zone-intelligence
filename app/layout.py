@@ -89,9 +89,10 @@ def _fleet_bias(store):
     we = m.get("weekend")
     raw_x = w["n"] / we["n"] if we else 0
     norm_x = w["events_per_active_cell"] / we["events_per_active_cell"] if we else 0
-    text = (f"A working day logs {raw_x:.1f}× more weak-signal events than a Friday or Saturday. Count only the areas the fleet actually "
-            f"drove through, and the gap shrinks to {norm_x:.1f}×: much of the difference is fleet activity, not network quality. "
-            "That is why every figure here is per day with data, and why a blank or quiet area is never proof of good coverage.")
+    text = (f"A working day logs {raw_x:.1f}× more weak-signal events than a Friday or Saturday. Count them per active area instead "
+            f"(areas with at least one event that day, the closest proxy for where the fleet went) and the gap shrinks to {norm_x:.1f}×: "
+            "much of the difference is how much of the country the fleet covered, not network quality. Only events are recorded, so "
+            "a blank or quiet area is never proof of good coverage.")
     return F.fleet_bias_figure(rows), text
 
 
